@@ -4,6 +4,19 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-27 (Session 5) — Studio Concrete, Anodized Obsidian & Lacquered Cube Render Polish
+- **Model:** Gemini 4 Carbon (High)
+- **Done:**
+  - Replaced flat untextured surfaces with custom `gl_compatibility` spatial shaders: `studio_concrete.gdshader` (multi-scale `FastNoiseLite` mineral plaster, architectural expansion joints, studio softbox vignette), `obsidian_slab.gdshader` (sandblasted grain, 45° machined outer bevel, surgical corner reticles & brushed gold `⋄` frame), and `studio_cube_face.gdshader` (directional face lighting, edge ambient occlusion, calibrated non-neon *University War* lacquer palette).
+  - Removed the plastic black base tray so all 49 obsidian slabs sit directly on the poured concrete floor with individual soft drop shadows visible in every gutter, plus radial contact AO shadows under all 6 cubes.
+  - Redrew anatomical broadcast Rock/Paper/Scissors SVGs and crisp vector Hangul wordmarks (`출발`, `칸 이동`), replaced `Label3D` text outlines on cubes with minimalist inlaid unit pips (`• / •• / •••`) + 4-corner slab reticles, bundled SIL-OFL `Archivo-Bold.ttf` & `JetBrainsMono-Bold.ttf` (`DESIGN.md` §5), and streamlined the bottom HUD into quiet broadcast plaques.
+- **Stopped at:** Upgraded studio renders verified in Godot 4.6 (`105 passed, 0 failed`); awaiting owner "go M3".
+- **Open decisions:**
+  1. Owner "go M3" (and whether to `git push` commits to `origin/main`).
+- **Next step:** On "go M3", build the interactive 2D↔3D Net Fold Lab and 15s *University War* Challenge Keypad.
+
+---
+
 ## 2026-11-27 (Session 4) — Milestone 2: 3D Perspective Studio Arena & Broadcast HUD
 - **Model:** Gemini 4 Carbon (High)
 - **Done:**
