@@ -1,36 +1,81 @@
 class_name UWPalette
 extends RefCounted
 
-# Studio & Monolith Tokens (DESIGN.md §2)
-const STUDIO_PLASTER := Color("#E6E8EC")
-const STUDIO_FLOOR := Color("#E1E4EA")
-const INK_PRIMARY := Color("#111318")
-const INK_TECHNICAL := Color("#525866")
-const PAPER_WHITE := Color("#FFFFFF")
+# Studio & Monolith Tokens (Calibrated Matte Studio Physicality)
+const STUDIO_PLASTER := Color("#E5E8EE")
+const STUDIO_FLOOR := Color("#DFE3EA")
+const INK_PRIMARY := Color("#12151C")
+const INK_TECHNICAL := Color("#4A5162")
+const PAPER_WHITE := Color("#FAFBFD")
 
-const SLAB_TOP := Color("#0F1219")
+const SLAB_TOP := Color("#13161E")
 const SLAB_HOVER := Color("#1E2330")
-const SLAB_SIDE := Color("#07090D")
-const SLAB_RIM := Color("#252B3B")
-const ICON_CHALK := Color("#F8FAFC")
+const SLAB_SIDE := Color("#080A0E")
+const SLAB_RIM := Color("#282E3D")
+const ICON_CHALK := Color("#F4F6FA")
 
-# University War Reference Cube Face Colors
-const FACE_ROCK := Color("#7CCF35")
-const FACE_PAPER := Color("#F4B41A")
-const FACE_SCISSORS := Color("#E53935")
+# Calibrated University War Lacquered Studio Cube Colors (Rich, Non-Neon)
+const FACE_ROCK := Color("#6EC028")
+const FACE_PAPER := Color("#E6A817")
+const FACE_SCISSORS := Color("#D83728")
 
-# Fleet & State Accents
-const FLEET_CRIMSON := Color("#D91E41")
-const FLEET_CRIMSON_DARK := Color("#9F1239")
-const FLEET_COBALT := Color("#2563EB")
-const FLEET_COBALT_DARK := Color("#1E40AF")
+# Anodized Blind-Mode Fleet Finishes
+const FLEET_CRIMSON := Color("#B81D3A")
+const FLEET_CRIMSON_DARK := Color("#881329")
+const FLEET_COBALT := Color("#1E47A8")
+const FLEET_COBALT_DARK := Color("#173278")
 
-const CHALLENGE_GOLD := Color("#F59E0B")
-const CHALLENGE_GOLD_DIM := Color("#92400E")
-const LEGAL_MINT := Color("#10B981")
-const LEGAL_SLAB_FILL := Color("#12352B")
-const PATH_SLAB_FILL := Color("#3B1726")
-const PATH_ROSE := Color("#FB7185")
+# Brushed Champagne Gold & Surgical Broadcast Accents
+const CHALLENGE_GOLD := Color("#D4A024")
+const CHALLENGE_GOLD_DIM := Color("#785C1A")
+const LEGAL_MINT := Color("#18A96B")
+const LEGAL_SLAB_FILL := Color("#11261F")
+const PATH_SLAB_FILL := Color("#2B131C")
+const PATH_ROSE := Color("#E11D48")
+
+static var _cached_fine_noise: ImageTexture = null
+static var _cached_coarse_noise: ImageTexture = null
+static var _font_display: Font = null
+static var _font_mono: Font = null
+
+
+static func get_fine_noise() -> ImageTexture:
+	if _cached_fine_noise == null:
+		var fnl := FastNoiseLite.new()
+		fnl.seed = 4911
+		fnl.noise_type = FastNoiseLite.TYPE_CELLULAR
+		fnl.frequency = 0.14
+		fnl.fractal_octaves = 2
+		var img := fnl.get_seamless_image(256, 256)
+		img.generate_mipmaps()
+		_cached_fine_noise = ImageTexture.create_from_image(img)
+	return _cached_fine_noise
+
+
+static func get_coarse_noise() -> ImageTexture:
+	if _cached_coarse_noise == null:
+		var fnl := FastNoiseLite.new()
+		fnl.seed = 4907
+		fnl.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		fnl.frequency = 0.018
+		fnl.fractal_type = FastNoiseLite.FRACTAL_FBM
+		fnl.fractal_octaves = 4
+		var img := fnl.get_seamless_image(256, 256)
+		img.generate_mipmaps()
+		_cached_coarse_noise = ImageTexture.create_from_image(img)
+	return _cached_coarse_noise
+
+
+static func font_display() -> Font:
+	if _font_display == null:
+		_font_display = load("res://assets/fonts/Archivo-Bold.ttf")
+	return _font_display
+
+
+static func font_mono() -> Font:
+	if _font_mono == null:
+		_font_mono = load("res://assets/fonts/JetBrainsMono-Bold.ttf")
+	return _font_mono
 
 
 static func face_color(sym: int) -> Color:
@@ -49,9 +94,9 @@ static func make_box(
 	bg: Color,
 	border_col: Color,
 	border_w: int = 2,
-	radius: int = 8,
+	radius: int = 6,
 	pad_h: int = 12,
-	pad_v: int = 8
+	pad_v: int = 7
 ) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
