@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="64" viewBox="0 0 160 64">
+  <!-- Crisp Geometric Broadcast Hangul: 출발 (Chul-Bal) -->
+  <g fill="#FFFFFF">
+    <!-- 출 (Chul): top dot, ㅈ-like top arch, horizontal bar, ㅜ stem, ㄹ bottom -->
+    <rect x="33" y="5" width="14" height="6" rx="1"/>
+    <path d="M18,13 H62 V19 H44 L61,27 L57,32 L40,23 L23,32 L19,27 L36,19 H18 Z"/>
+    <rect x="14" y="34" width="52" height="6"/>
+    <rect x="36" y="38" width="8" height="7"/>
+    <path d="M20,44 H60 V53 H28 V55 H62 V60 H20 V50 H52 V48 H20 Z"/>
+
+    <!-- 발 (Bal): ㅂ left, ㅏ right, ㄹ bottom -->
+    <path d="M88,8 H96 V18 H112 V8 H120 V36 H88 Z M96,24 V30 H112 V24 Z"/>
+    <rect x="128" y="6" width="8" height="32"/>
+    <rect x="136" y="19" width="10" height="7"/>
+    <path d="M90,41 H138 V50 H98 V53 H140 V59 H90 V48 H130 V46 H90 Z"/>
+  </g>
+</svg>

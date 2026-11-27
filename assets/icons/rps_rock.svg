@@ -1,17 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- Bold University War Clenched Fist Silhouette (White with crisp negative-space creases) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Anatomical Broadcast Clenched Fist Silhouette (White with transparent negative-space contours) -->
+  <!-- Four curled vertical fingers across the top -->
+  <rect x="134" y="108" width="54" height="118" rx="26" fill="#FFFFFF"/>
+  <rect x="198" y="92" width="56" height="134" rx="27" fill="#FFFFFF"/>
+  <rect x="264" y="102" width="54" height="126" rx="26" fill="#FFFFFF"/>
+  <rect x="328" y="124" width="50" height="110" rx="24" fill="#FFFFFF"/>
+  <!-- Tucked diagonal thumb across mid-fist (separated from fingers & palm by crisp dark gap) -->
   <path fill="#FFFFFF" d="
-    M74,64 C74,52 84,44 95,44 C103,44 109,49 111,56
-    C114,47 122,41 132,41 C141,41 149,47 151,55
-    C155,48 163,44 172,44 C183,44 191,53 191,64
-    L191,72 C201,74 208,83 208,95 L208,136
-    C208,176 181,212 138,212 L116,212
-    C80,212 56,184 56,144 L56,104
-    C56,88 64,78 74,76 Z"/>
-  <!-- Knuckle fold & tucked thumb definition -->
-  <rect x="74" y="102" width="114" height="11" rx="5.5" fill="#000000" fill-opacity="0.85"/>
-  <path d="M74,122 L152,122 C162,122 168,128 168,136 C168,144 162,150 152,150 L96,150"
-        fill="none" stroke="#000000" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round"/>
-  <line x1="112" y1="54" x2="112" y2="98" stroke="#000000" stroke-opacity="0.85" stroke-width="8" stroke-linecap="round"/>
-  <line x1="151" y1="54" x2="151" y2="98" stroke="#000000" stroke-opacity="0.85" stroke-width="8" stroke-linecap="round"/>
+    M116,238 C116,214 136,198 164,198 L284,198
+    C308,198 324,213 324,233 C324,253 308,268 282,268
+    L164,268 C134,268 116,256 116,238 Z"/>
+  <!-- Lower palm heel & tapered wrist -->
+  <path fill="#FFFFFF" d="
+    M122,268 C122,282 140,286 168,286 L288,286
+    C320,286 338,266 340,244 L376,244
+    C378,314 344,370 296,396 L296,434
+    C296,444 288,452 278,452 L192,452
+    C182,452 174,444 174,434 L174,394
+    C136,368 116,320 122,268 Z"/>
 </svg>

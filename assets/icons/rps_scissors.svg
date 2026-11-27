@@ -1,13 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- Bold University War Two-Finger V Scissors Hand Silhouette -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Anatomical Broadcast Two-Finger V (Scissors) Hand Silhouette -->
+  <!-- Extended V Index & Middle Fingers -->
+  <g transform="rotate(-13 216 240)">
+    <rect x="190" y="54" width="52" height="202" rx="26" fill="#FFFFFF"/>
+  </g>
+  <g transform="rotate(14 282 240)">
+    <rect x="256" y="54" width="52" height="204" rx="26" fill="#FFFFFF"/>
+  </g>
+  <!-- Curled Ring & Pinky Knuckles on Right (separated by negative space) -->
+  <rect x="296" y="210" width="46" height="82" rx="22" fill="#FFFFFF"/>
+  <rect x="350" y="228" width="44" height="76" rx="21" fill="#FFFFFF"/>
+  <!-- Tucked Thumb Sweeping Over Left Palm -->
   <path fill="#FFFFFF" d="
-    M94,24 C103,22 112,28 114,38 L127,108 L133,108
-    L152,36 C155,26 164,21 173,24 C182,27 187,36 184,46 L162,118
-    C184,120 198,134 198,156 L198,168
-    C198,199 172,224 134,224 L116,224
-    C82,224 60,198 60,162 L60,136
-    C60,120 71,110 86,109 L94,109 L81,43 C79,33 85,25 94,24 Z"/>
-  <!-- Curled ring/pinky & thumb negative crease -->
-  <path d="M88,144 L164,144" stroke="#000000" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round"/>
-  <path d="M96,168 L152,168" stroke="#000000" stroke-opacity="0.85" stroke-width="9" stroke-linecap="round"/>
+    M122,258 C122,234 142,218 170,218 L268,228
+    C288,230 300,244 298,262 C296,280 280,292 258,290
+    L166,282 C138,280 122,272 122,258 Z"/>
+  <!-- Lower Palm & Wrist -->
+  <path fill="#FFFFFF" d="
+    M130,292 C136,300 154,302 182,304 L266,308
+    C298,310 314,296 318,282 L388,292
+    C382,352 346,392 298,414 L298,442
+    C298,451 290,458 281,458 L195,458
+    C186,458 178,451 178,442 L178,412
+    C142,388 124,344 130,292 Z"/>
 </svg>

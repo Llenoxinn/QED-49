@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="56" viewBox="0 0 188 56">
+  <!-- Crisp Geometric Broadcast Hangul: 칸 이동 (Kan I-Dong) -->
+  <g fill="#FFFFFF">
+    <!-- 칸 (Kan): clean ㅋ (top bar + right stem + middle bar), ㅏ stem, ㄴ bottom -->
+    <rect x="8" y="7" width="30" height="6"/>
+    <rect x="31" y="7" width="7" height="24"/>
+    <rect x="10" y="17" width="24" height="6"/>
+    <rect x="44" y="5" width="7" height="29"/>
+    <rect x="51" y="16" width="9" height="6"/>
+    <path d="M12,35 H19 V45 H52 V51 H12 Z"/>
+
+    <!-- 이 (I): ㅇ circle left, ㅣ stem right -->
+    <path d="M90,11 C100,11 108,19 108,29 C108,39 100,47 90,47 C80,47 72,39 72,29 C72,19 80,11 90,11 Z M90,18 C84,18 80,23 80,29 C80,35 84,40 90,40 C96,40 100,35 100,29 C100,23 96,18 90,18 Z"/>
+    <rect x="115" y="6" width="8" height="44"/>
+
+    <!-- 동 (Dong): ㄷ top, ㅗ bar, ㅇ bottom -->
+    <path d="M136,7 H176 V13 H144 V19 H176 V25 H136 Z"/>
+    <rect x="152" y="25" width="8" height="6"/>
+    <rect x="130" y="30" width="52" height="6"/>
+    <path d="M156,38 C168,38 176,42 176,47 C176,52 168,55 156,55 C144,55 136,52 136,47 C136,42 144,38 156,38 Z M156,43 C148,43 144,45 144,47 C144,49 148,50 156,50 C164,50 168,49 168,47 C168,45 164,43 156,43 Z"/>
+  </g>
+</svg>
