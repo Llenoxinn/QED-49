@@ -12,6 +12,7 @@ config_version=5
 
 config/name="Q.E.D. 49"
 config/description="Spatial-memory 3D RPS strategy board game with timed algebraic lockdowns."
+run/main_scene="res://scenes/arena_match.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
 config/icon="res://icon.svg"
 
