@@ -70,5 +70,7 @@ Every element in the UI prototype maps directly to native Godot 4.6 nodes with z
 
 ## 5. Assets & Licences Log (`AGENTS.md` P7)
 
-- **Geometry & Icons:** 100% original procedural `BoxMesh` + hand-authored SVG paths (`CC0 / MIT` by Dexter Juevesano).
-- **Fonts (planned for M2):** Pretendard (SIL OFL 1.1) & JetBrains Mono (SIL OFL 1.1).
+- **Geometry, Shaders & Icons:** 100% original procedural `BoxMesh` / `QuadMesh`, `studio_concrete.gdshader`, `obsidian_slab.gdshader`, `studio_cube_face.gdshader`, and hand-authored anatomical RPS & broadcast Hangul SVGs (`CC0 / MIT` by Dexter Juevesano).
+- **Bundled Fonts (`res://assets/fonts/`, `OFL-LICENSE.txt`):**
+  - **Archivo Bold** (`Archivo-Bold.ttf`, 192 KB) — SIL Open Font License 1.1 (`Omnibus-Type`).
+  - **JetBrains Mono Bold** (`JetBrainsMono-Bold.ttf`, 274 KB) — SIL Open Font License 1.1 (`JetBrains`).
