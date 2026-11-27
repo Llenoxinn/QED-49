@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Bold University War Two-Finger V Scissors Hand Silhouette -->
+  <path fill="#FFFFFF" d="
+    M94,24 C103,22 112,28 114,38 L127,108 L133,108
+    L152,36 C155,26 164,21 173,24 C182,27 187,36 184,46 L162,118
+    C184,120 198,134 198,156 L198,168
+    C198,199 172,224 134,224 L116,224
+    C82,224 60,198 60,162 L60,136
+    C60,120 71,110 86,109 L94,109 L81,43 C79,33 85,25 94,24 Z"/>
+  <!-- Curled ring/pinky & thumb negative crease -->
+  <path d="M88,144 L164,144" stroke="#000000" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round"/>
+  <path d="M96,168 L152,168" stroke="#000000" stroke-opacity="0.85" stroke-width="9" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Bold University War Clenched Fist Silhouette (White with crisp negative-space creases) -->
+  <path fill="#FFFFFF" d="
+    M74,64 C74,52 84,44 95,44 C103,44 109,49 111,56
+    C114,47 122,41 132,41 C141,41 149,47 151,55
+    C155,48 163,44 172,44 C183,44 191,53 191,64
+    L191,72 C201,74 208,83 208,95 L208,136
+    C208,176 181,212 138,212 L116,212
+    C80,212 56,184 56,144 L56,104
+    C56,88 64,78 74,76 Z"/>
+  <!-- Knuckle fold & tucked thumb definition -->
+  <rect x="74" y="102" width="114" height="11" rx="5.5" fill="#000000" fill-opacity="0.85"/>
+  <path d="M74,122 L152,122 C162,122 168,128 168,136 C168,144 162,150 152,150 L96,150"
+        fill="none" stroke="#000000" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round"/>
+  <line x1="112" y1="54" x2="112" y2="98" stroke="#000000" stroke-opacity="0.85" stroke-width="8" stroke-linecap="round"/>
+  <line x1="151" y1="54" x2="151" y2="98" stroke="#000000" stroke-opacity="0.85" stroke-width="8" stroke-linecap="round"/>
+</svg>
