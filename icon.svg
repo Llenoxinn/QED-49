@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="22" fill="#E6E8EC"/>
+  <rect x="10" y="10" width="108" height="108" rx="16" fill="#151821" stroke="#111318" stroke-width="4"/>
+  <!-- 3D Perspective Cube Silhouette -->
+  <polygon points="64,24 98,42 64,60 30,42" fill="#7CCF35" stroke="#111318" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="30,42 64,60 64,98 30,80" fill="#F4B41A" stroke="#111318" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="64,60 98,42 98,80 64,98" fill="#E53935" stroke="#111318" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Gold Challenge Diamond -->
+  <polygon points="98,18 108,28 98,38 88,28" fill="#F59E0B" stroke="#111318" stroke-width="2.5"/>
+</svg>
