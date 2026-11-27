@@ -4,12 +4,14 @@ var _passed: int = 0
 var _failed: int = 0
 
 
-func _init() -> void:
-	print("=== Q.E.D. 49 Headless Test Suite (M1 Core) ===")
+func _initialize() -> void:
+	await process_frame
+	print("=== Q.E.D. 49 Headless Test Suite (M1 + M2) ===")
 	_test_dice_state()
 	_test_board_state()
 	_test_path_validator()
 	_test_match_state_and_perks()
+	_test_m2_arena_scene_wiring()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -165,13 +167,13 @@ func _test_match_state_and_perks() -> void:
 	sim.scores[0] = 99
 	_expect(m.scores[0] == 0, "MatchState.clone() isolates scores")
 
-	# Force a deterministic 3-step move onto Challenge Cell B2 = Vector2i(1, 1) from R2 at Vector2i(1, 0):
-	# Path: East (2,0) -> South (2,1) -> West (1,1) = 3 steps!
+	# Force a deterministic 3-step move onto Challenge Cell C3 = Vector2i(2, 2) from R2 at Vector2i(1, 0):
+	# Path: South (1,1) -> South (1,2) -> East (2,2) = 3 steps!
 	m.required_steps = 3
 	_expect(m.select_die(1), "Select R2 at (1,0)")
-	var to_b2: Array[Vector2i] = [DiceState.DIR_EAST, DiceState.DIR_SOUTH, DiceState.DIR_WEST]
-	_expect(m.commit_move(to_b2), "Commit 3-step path onto B2 challenge cell")
-	_expect(m.phase == MatchState.Phase.CHALLENGE_LOCKDOWN, "Landing on charged B2 enters CHALLENGE_LOCKDOWN")
+	var to_c3: Array[Vector2i] = [DiceState.DIR_SOUTH, DiceState.DIR_SOUTH, DiceState.DIR_EAST]
+	_expect(m.commit_move(to_c3), "Commit 3-step path onto C3 challenge cell")
+	_expect(m.phase == MatchState.Phase.CHALLENGE_LOCKDOWN, "Landing on charged C3 enters CHALLENGE_LOCKDOWN")
 
 	# Wrong answer gifts a perk to Player 1!
 	m.resolve_challenge(false)
@@ -191,15 +193,15 @@ func _test_match_state_and_perks() -> void:
 	var m2 := MatchState.create_new(2026, false)
 	m2.finish_memorize()
 	m2.required_steps = 3
-	m2.select_die(1) # R2 at (1,0)
+	m2.select_die(2) # R3 at (2,0)
 	var shield_arr: Array[int] = [PerkSystem.Perk.SHIELD]
 	m2.perks[0] = shield_arr
-	# Route (1,0) -> (2,0) -> (2,1) -> (2,2? no, avoid challenge (2,2), go (3,1)!)
+	# Route (2,0) -> (3,0) -> (3,1) -> (4,1) avoids all challenge cells!
 	var safe_route: Array[Vector2i] = [DiceState.DIR_EAST, DiceState.DIR_SOUTH, DiceState.DIR_EAST]
-	var predicted_die: DiceState = m2.dice_states[0][1].simulate_path(safe_route)
-	# Force destination slab (3,1) to beat predicted_die.bottom so raw outcome is -1 (Lose)
+	var predicted_die: DiceState = m2.dice_states[0][2].simulate_path(safe_route)
+	# Force destination slab (4,1) to beat predicted_die.bottom so raw outcome is -1 (Lose)
 	var beating_tile := (predicted_die.bottom + 1) % 3
-	m2.board.set_symbol(Vector2i(3, 1), beating_tile)
+	m2.board.set_symbol(Vector2i(4, 1), beating_tile)
 	_expect(m2.commit_move(safe_route), "Commit move onto losing slab while holding Shield")
 	_expect(m2.phase == MatchState.Phase.REACTION_WINDOW, "Pauses in REACTION_WINDOW when holding Shield on loss")
 	_expect(m2.use_reaction_perk(PerkSystem.Perk.SHIELD), "Activate Shield reaction perk")
@@ -237,3 +239,24 @@ func _test_match_state_and_perks() -> void:
 		m_dead.board.get_challenge_cooldown(Vector2i(3, 3)) == cd_before,
 		"Deadlock skip does not artificially tick challenge cooldowns"
 	)
+
+
+func _test_m2_arena_scene_wiring() -> void:
+	var packed: PackedScene = load("res://scenes/arena_match.tscn")
+	_expect(packed != null, "arena_match.tscn loads cleanly")
+	var match_node: ArenaMatch = packed.instantiate()
+	root.add_child(match_node)
+
+	_expect(match_node.arena_3d != null, "Arena3D node instantiated")
+	_expect(match_node.hud != null, "BroadcastHUD node instantiated")
+	_expect(match_node.arena_3d.grid_to_world(Vector2i(3, 3)) == Vector3.ZERO, "Center slab D4 maps to 3D origin")
+
+	# Lock in from Memorize and verify interactive step queueing updates state cleanly
+	match_node._on_lock_in_memorize()
+	_expect(match_node.match_state.phase == MatchState.Phase.SELECT_AND_PATH, "ArenaMatch transitions to SELECT_AND_PATH")
+	match_node._on_dir_requested(DiceState.DIR_SOUTH)
+	_expect(match_node.match_state.queued_dirs.size() == 1, "HUD/Input direction queues 1 step on MatchState")
+	match_node._on_undo_requested()
+	_expect(match_node.match_state.queued_dirs.is_empty(), "Undo clears queued step cleanly")
+
+	match_node.free()
