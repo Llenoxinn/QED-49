@@ -4,6 +4,21 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-27 (Session 4) — Milestone 2: 3D Perspective Studio Arena & Broadcast HUD
+- **Model:** Gemini 4 Carbon (High)
+- **Done:**
+  - Authored crisp geometric vector SVG icons (`assets/icons/rps_rock.svg`, `rps_paper.svg`, `rps_scissors.svg`, `arrow_right.svg`, `contestant_bust.svg`) with zero emoji.
+  - Built `UWPalette`, `DashedFrame` (`draw_dashed_line`), `SpeechBubble`, and `BroadcastHUD` matching the *University War* schematic layout (`[N]칸 이동`, speech-bubble arrow ribbon, `출발` pedestal, fleet/perk/score bar).
+  - Built `CubeRig3D` (edge-hinge `±90°` 3D roll tween + zero-drift canonical snap, *University War* Lime/Amber/Coral faces + Blind Mode mask) and `Arena3D` (pitched perspective `Camera3D` `fov = 34°`, 49 beveled obsidian slabs, `⋄` Gold Diamond markers, 3D `AABB` + `Plane` raycast click picking, green legal highlights, crimson path waypoints).
+  - Wired `ArenaMatch` (`scenes/arena_match.tscn` set as `run/main_scene`), including `WASD`/Arrows/Mouse input, `Tab` Practice Face toggle, and `vs Bot` / `Local 2P` switch.
+  - Verified headless test suite (`105 passed, 0 failed`), captured real `1920×1080` Godot 4.6 OpenGL3 screenshots, ran `W5` review, and committed atomically.
+- **Stopped at:** Milestone 2 playable on **F5** in Godot 4.6; awaiting owner "go M3" (Interactive 2D↔3D Net Fold Lab + 15s Challenge Keypad + `ChallengeBank`).
+- **Open decisions:**
+  1. Owner "go M3" (and whether to `git push` M1+M2 commits to `origin/main`).
+- **Next step:** On "go M3", replace M2's Memorize & Challenge placeholders with the interactive 3D Net Fold Lab and parameterized 15s *University War* Keypad Terminal.
+
+---
+
 ## 2026-11-27 (Session 3) — Milestone 1: Godot 4.6 Pure Core & Headless Test Suite
 - **Model:** Gemini 4 Carbon (High)
 - **Done:**
