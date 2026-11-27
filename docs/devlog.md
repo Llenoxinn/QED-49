@@ -4,6 +4,19 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-27 (Session 3) — Milestone 1: Godot 4.6 Pure Core & Headless Test Suite
+- **Model:** Gemini 4 Carbon (High)
+- **Done:**
+  - Scaffolded `project.godot` (Godot 4.6, `1920×1080`, `gl_compatibility`) and custom vector `icon.svg`.
+  - Implemented pure `RefCounted` simulation core in `scripts/core/`: `DiceState` (exact 6-face cyclic rotations, `2R/2P/2S` seeded shuffle, RPS resolution), `BoardState` (balanced 49-slab grid + 5 `⋄` Challenge Cells with cooldown recharge), `PathValidator` (cardinal steps, bounds, no 180° reversal, 4-step loops, occupied-slab blocking, DFS deadlock detection), `PerkSystem` (5 deterministic perks), and `MatchState` (progressive 5-round fleet ramp, pre-move/reaction perk windows, `clone()` isolation, Best-of-5 match state machine).
+  - Built and passed `tests/run_tests.gd` headlessly on `Godot_v4.6-stable_win64_console.exe` (`W5` fresh-eyes reviewed, committed atomically on `main`).
+- **Stopped at:** Milestone 1 complete and verified headlessly; ready for owner "go M2" (`Arena3D.tscn` 3D perspective studio stage + rolling 3D fleet cubes + *University War* broadcast HUD).
+- **Open decisions:**
+  1. Owner "go M2" (and whether to `git push` M1 commits to `origin/main`).
+- **Next step:** On "go M2", build the playable 3D Perspective Studio Arena (`Arena3D.tscn`, `CubeRig3D.tscn`, `BroadcastHUD.tscn`, custom SVG hand silhouettes) wired to `MatchState`.
+
+---
+
 ## 2026-11-27 (Session 2) — Locked Title `Q.E.D. 49`, 3D Perspective Studio Redesign & Git Repo Setup
 - **Model:** Gemini 4 Carbon (High)
 - **Done:**
