@@ -1,0 +1,239 @@
+extends SceneTree
+
+var _passed: int = 0
+var _failed: int = 0
+
+
+func _init() -> void:
+	print("=== Q.E.D. 49 Headless Test Suite (M1 Core) ===")
+	_test_dice_state()
+	_test_board_state()
+	_test_path_validator()
+	_test_match_state_and_perks()
+
+	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
+	quit(0 if _failed == 0 else 1)
+
+
+func _expect(cond: bool, msg: String) -> void:
+	if cond:
+		_passed += 1
+	else:
+		_failed += 1
+		printerr("FAIL: " + msg)
+
+
+func _test_dice_state() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4901
+	for i in range(40):
+		var net := DiceState.generate_random_net(rng)
+		_expect(net.is_valid_distribution(), "Random net #%d has 2R/2P/2S" % i)
+
+	# Use 6 distinct integers to verify exact cyclic permutations without face-collision ambiguity
+	var ref := DiceState.from_faces(10, 20, 30, 40, 50, 60)
+
+	var r_n := ref.rolled(DiceState.DIR_NORTH)
+	_expect(
+		r_n.top == 40 and r_n.north == 10 and r_n.bottom == 30 and r_n.south == 20
+		and r_n.east == 50 and r_n.west == 60,
+		"Roll North cycle exact"
+	)
+
+	var r_s := ref.rolled(DiceState.DIR_SOUTH)
+	_expect(
+		r_s.top == 30 and r_s.south == 10 and r_s.bottom == 40 and r_s.north == 20
+		and r_s.east == 50 and r_s.west == 60,
+		"Roll South cycle exact"
+	)
+
+	var r_e := ref.rolled(DiceState.DIR_EAST)
+	_expect(
+		r_e.top == 60 and r_e.east == 10 and r_e.bottom == 50 and r_e.west == 20
+		and r_e.north == 30 and r_e.south == 40,
+		"Roll East cycle exact"
+	)
+
+	var r_w := ref.rolled(DiceState.DIR_WEST)
+	_expect(
+		r_w.top == 50 and r_w.west == 10 and r_w.bottom == 60 and r_w.east == 20
+		and r_w.north == 30 and r_w.south == 40,
+		"Roll West cycle exact"
+	)
+
+	# 4 rolls in any cardinal direction returns to identity
+	for dir in PathValidator.CARDINAL_DIRS:
+		var seq: Array[Vector2i] = [dir, dir, dir, dir]
+		_expect(ref.simulate_path(seq).equals(ref), "4x roll identity for %s" % [dir])
+
+	# Opposite roll pairs cancel out
+	_expect(ref.rolled(DiceState.DIR_NORTH).rolled(DiceState.DIR_SOUTH).equals(ref), "North+South inverse")
+	_expect(ref.rolled(DiceState.DIR_EAST).rolled(DiceState.DIR_WEST).equals(ref), "East+West inverse")
+
+	# Non-commutativity: North->East != East->North (same endpoint, different orientation!)
+	var ne := ref.rolled(DiceState.DIR_NORTH).rolled(DiceState.DIR_EAST)
+	var en := ref.rolled(DiceState.DIR_EAST).rolled(DiceState.DIR_NORTH)
+	_expect(not ne.equals(en), "3D cube rotation is non-commutative (N->E != E->N)")
+
+	# RPS outcomes
+	_expect(DiceState.rps_outcome(DiceState.Symbol.ROCK, DiceState.Symbol.SCISSORS) == 1, "Rock beats Scissors")
+	_expect(DiceState.rps_outcome(DiceState.Symbol.SCISSORS, DiceState.Symbol.PAPER) == 1, "Scissors beats Paper")
+	_expect(DiceState.rps_outcome(DiceState.Symbol.PAPER, DiceState.Symbol.ROCK) == 1, "Paper beats Rock")
+	_expect(DiceState.rps_outcome(DiceState.Symbol.ROCK, DiceState.Symbol.PAPER) == -1, "Rock loses to Paper")
+	_expect(DiceState.rps_outcome(DiceState.Symbol.PAPER, DiceState.Symbol.PAPER) == 0, "Paper draws Paper")
+
+
+func _test_board_state() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4902
+	var b := BoardState.generate(rng, 3)
+
+	var counts := [0, 0, 0]
+	for r in range(BoardState.SIZE):
+		for c in range(BoardState.SIZE):
+			counts[b.get_symbol(Vector2i(c, r))] += 1
+	_expect(counts[0] >= 16 and counts[1] >= 16 and counts[2] >= 16, "Balanced 17/16/16 RPS board")
+	_expect(counts[0] + counts[1] + counts[2] == 49, "Total 49 slabs")
+
+	var d_pos := Vector2i(3, 3)
+	var b2_pos := Vector2i(1, 1)
+	_expect(b.is_challenge_charged(d_pos), "D4 challenge initially charged")
+	_expect(b.trigger_challenge(d_pos), "Triggering D4 challenge succeeds")
+	_expect(not b.is_challenge_charged(d_pos), "D4 on cooldown immediately after trigger")
+	_expect(not b.trigger_challenge(d_pos), "Cannot re-trigger D4 while on cooldown")
+
+	b.tick_cooldowns()
+	# Trigger B2 one turn after D4 to verify staggered concurrent cooldowns
+	_expect(b.trigger_challenge(b2_pos), "Triggering B2 while D4 recharging succeeds")
+	b.tick_cooldowns()
+	_expect(not b.is_challenge_charged(d_pos), "D4 still recharging after 2 ticks")
+	_expect(not b.is_challenge_charged(b2_pos), "B2 still recharging after 1 tick")
+	b.tick_cooldowns()
+	_expect(b.is_challenge_charged(d_pos), "D4 recharged after 3 ticks")
+	_expect(not b.is_challenge_charged(b2_pos), "B2 still has 1 tick left when D4 recharges")
+	b.tick_cooldowns()
+	_expect(b.is_challenge_charged(b2_pos), "B2 recharged on staggered 3rd tick")
+
+
+func _test_path_validator() -> void:
+	var occ: Array[Vector2i] = [Vector2i(2, 0)]
+	var start := Vector2i(0, 0)
+
+	# Out of bounds rejected
+	var oob: Array[Vector2i] = [DiceState.DIR_NORTH, DiceState.DIR_EAST, DiceState.DIR_SOUTH]
+	_expect(not bool(PathValidator.validate_path(start, oob, 3, occ)["valid"]), "Reject out-of-bounds step")
+
+	# Immediate 180-degree backtrack rejected
+	var backtrack: Array[Vector2i] = [DiceState.DIR_EAST, DiceState.DIR_WEST, DiceState.DIR_SOUTH]
+	var bt_res := PathValidator.validate_path(start, backtrack, 3, occ)
+	_expect(not bool(bt_res["valid"]) and bt_res["reason"] == "immediate_backtrack", "Reject 180 backtrack")
+
+	# Passing through occupied cell (2,0) rejected
+	var hit_occ: Array[Vector2i] = [DiceState.DIR_EAST, DiceState.DIR_EAST, DiceState.DIR_SOUTH]
+	var occ_res := PathValidator.validate_path(start, hit_occ, 3, occ)
+	_expect(not bool(occ_res["valid"]) and occ_res["reason"] == "occupied_cell", "Reject occupied cell traversal")
+
+	# 4-step square loop returning to vacated start_pos IS legal (no adjacent reversal)
+	var loop4: Array[Vector2i] = [
+		DiceState.DIR_EAST, DiceState.DIR_SOUTH, DiceState.DIR_WEST, DiceState.DIR_NORTH
+	]
+	var loop_res := PathValidator.validate_path(start, loop4, 4, occ)
+	_expect(bool(loop_res["valid"]), "4-step loop back to vacated origin is legal")
+
+	# Boxed-in corner deadlock detection
+	var boxed_occ: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1)]
+	_expect(not PathValidator.has_any_valid_path(Vector2i(0, 0), 3, boxed_occ), "Detect boxed-in corner deadlock")
+	_expect(PathValidator.has_any_valid_path(Vector2i(3, 3), 4, boxed_occ), "Open center has valid 4-step paths")
+
+
+func _test_match_state_and_perks() -> void:
+	var m := MatchState.create_new(1337, false)
+	_expect(m.phase == MatchState.Phase.MEMORIZE, "Starts in MEMORIZE phase")
+
+	# Round 1 uses 1 shared net across all 3 fleet dice (P10)
+	_expect(
+		m.dice_states[0][0].equals(m.dice_states[0][1]) and m.dice_states[0][1].equals(m.dice_states[0][2]),
+		"Round 1 shares 1 master net across fleet"
+	)
+
+	m.finish_memorize()
+	_expect(m.phase == MatchState.Phase.SELECT_AND_PATH, "Transitions to SELECT_AND_PATH")
+	_expect(m.active_player == 0, "Player 0 starts Round 1")
+
+	# Test clone isolation (P3)
+	var sim := m.clone()
+	sim.scores[0] = 99
+	_expect(m.scores[0] == 0, "MatchState.clone() isolates scores")
+
+	# Force a deterministic 3-step move onto Challenge Cell B2 = Vector2i(1, 1) from R2 at Vector2i(1, 0):
+	# Path: East (2,0) -> South (2,1) -> West (1,1) = 3 steps!
+	m.required_steps = 3
+	_expect(m.select_die(1), "Select R2 at (1,0)")
+	var to_b2: Array[Vector2i] = [DiceState.DIR_EAST, DiceState.DIR_SOUTH, DiceState.DIR_WEST]
+	_expect(m.commit_move(to_b2), "Commit 3-step path onto B2 challenge cell")
+	_expect(m.phase == MatchState.Phase.CHALLENGE_LOCKDOWN, "Landing on charged B2 enters CHALLENGE_LOCKDOWN")
+
+	# Wrong answer gifts a perk to Player 1!
+	m.resolve_challenge(false)
+	_expect(m.perks[0].is_empty() and m.perks[1].size() == 1, "Failed challenge gifts perk to opponent")
+	_expect(m.active_player == 1, "Turn passed to Player 1 after scoring")
+
+	# Grant Overclock + Freeze to Player 1 and test pre-move activation
+	var p1_perks: Array[int] = [PerkSystem.Perk.OVERCLOCK, PerkSystem.Perk.FREEZE]
+	m.perks[1] = p1_perks
+	var before_steps := m.required_steps
+	_expect(m.use_pre_move_perk(PerkSystem.Perk.OVERCLOCK), "Activate Overclock")
+	_expect(m.required_steps == before_steps + 1, "Overclock adds +1 step")
+	_expect(m.use_pre_move_perk(PerkSystem.Perk.FREEZE), "Activate Freeze")
+	_expect(m.next_turn_frozen[0], "Freeze marks opponent's next turn timer")
+
+	# Test Shield reaction perk nullifying a guaranteed loss
+	var m2 := MatchState.create_new(2026, false)
+	m2.finish_memorize()
+	m2.required_steps = 3
+	m2.select_die(1) # R2 at (1,0)
+	var shield_arr: Array[int] = [PerkSystem.Perk.SHIELD]
+	m2.perks[0] = shield_arr
+	# Route (1,0) -> (2,0) -> (2,1) -> (2,2? no, avoid challenge (2,2), go (3,1)!)
+	var safe_route: Array[Vector2i] = [DiceState.DIR_EAST, DiceState.DIR_SOUTH, DiceState.DIR_EAST]
+	var predicted_die: DiceState = m2.dice_states[0][1].simulate_path(safe_route)
+	# Force destination slab (3,1) to beat predicted_die.bottom so raw outcome is -1 (Lose)
+	var beating_tile := (predicted_die.bottom + 1) % 3
+	m2.board.set_symbol(Vector2i(3, 1), beating_tile)
+	_expect(m2.commit_move(safe_route), "Commit move onto losing slab while holding Shield")
+	_expect(m2.phase == MatchState.Phase.REACTION_WINDOW, "Pauses in REACTION_WINDOW when holding Shield on loss")
+	_expect(m2.use_reaction_perk(PerkSystem.Perk.SHIELD), "Activate Shield reaction perk")
+	m2.finalize_turn_scoring()
+	_expect(m2.scores[0] == 0, "Shield converts -1 loss into 0 draw")
+
+	# Test round win at +5 and progressive net ramp in Round 3 (2 nets) & Round 5 (3 nets)
+	m2.scores[0] = 4
+	m2.active_player = 0
+	m2.phase = MatchState.Phase.SELECT_AND_PATH
+	m2.pending_landing_pos = Vector2i(3, 1)
+	var winning_die: DiceState = m2.dice_states[0][m2.selected_die_idx]
+	m2.board.set_symbol(Vector2i(3, 1), (winning_die.bottom + 2) % 3) # bottom beats tile -> +1
+	m2.finalize_turn_scoring()
+	_expect(m2.phase == MatchState.Phase.ROUND_OVER and m2.round_wins[0] == 1, "Reaching +5 wins Round 1")
+
+	_expect(m2.advance_to_next_round() and m2.round_number == 2, "Advance to Round 2")
+	m2.phase = MatchState.Phase.ROUND_OVER
+	_expect(m2.advance_to_next_round() and m2.round_number == 3, "Advance to Round 3")
+	# Round 3: D1 is Commander, D2 & D3 share Flanker net
+	_expect(m2.dice_states[0][1].equals(m2.dice_states[0][2]), "Round 3 flanker dice D2/D3 share net")
+
+	# Test mutual fleet deadlock safety (terminates cleanly without infinite recursion or cooldown drift)
+	var m_dead := MatchState.create_new(9001, false)
+	# Pack all 6 dice into top-left 2x3 corner so every die's neighbors are either walls or occupied!
+	# Wait: outer edge of 2x3 still has open neighbors, so let's verify single-player corner deadlock skip:
+	var p0_trapped: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)]
+	var p1_wall: Array[Vector2i] = [Vector2i(2, 0), Vector2i(1, 1), Vector2i(0, 2)]
+	m_dead.dice_positions = [p0_trapped, p1_wall]
+	m_dead.board.trigger_challenge(Vector2i(3, 3))
+	var cd_before := m_dead.board.get_challenge_cooldown(Vector2i(3, 3))
+	m_dead.finish_memorize()
+	_expect(m_dead.active_player == 1, "Completely walled Player 0 skips turn cleanly to Player 1")
+	_expect(
+		m_dead.board.get_challenge_cooldown(Vector2i(3, 3)) == cd_before,
+		"Deadlock skip does not artificially tick challenge cooldowns"
+	)
