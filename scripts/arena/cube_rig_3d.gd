@@ -3,15 +3,24 @@ extends Node3D
 
 const CUBE_SIZE := 0.88
 const HALF_SIZE := CUBE_SIZE * 0.5
-const FACE_PANEL_SIZE := 0.80
-const ICON_PANEL_SIZE := 0.54
+const FACE_PANEL_SIZE := 0.81
+const ICON_PANEL_SIZE := 0.56
 const ROLL_STEP_SECONDS := 0.16
+
+const FACE_LIGHT_MUL := {
+	"top": 1.02,
+	"south": 0.85,
+	"east": 0.75,
+	"west": 0.79,
+	"north": 0.72,
+	"bottom": 0.64,
+}
 
 var player_idx: int = 0
 var die_idx: int = 0
 var unit_label_text: String = "R1"
 var grid_pos: Vector2i = Vector2i.ZERO
-var cell_step: float = 1.08
+var cell_step: float = 1.09
 
 var visual_state: DiceState = DiceState.new()
 var reveal_faces: bool = true
@@ -21,13 +30,14 @@ var _edge_pivot: Node3D
 var _cube_body: Node3D
 var _core_mesh: MeshInstance3D
 var _core_mat: StandardMaterial3D
-var _select_ring: MeshInstance3D
-var _unit_label_3d: Label3D
+var _select_brackets: Node3D
+var _pip_nodes: Array[MeshInstance3D] = []
 
-var _face_mats: Dictionary = {} # key -> StandardMaterial3D
+var _face_mats: Dictionary = {} # key -> ShaderMaterial
 var _icon_mats: Dictionary = {} # key -> StandardMaterial3D
 var _icon_meshes: Dictionary = {} # key -> MeshInstance3D
 var _rps_textures: Dictionary = {}
+var _face_shader: Shader
 
 
 func _ready() -> void:
@@ -36,6 +46,7 @@ func _ready() -> void:
 		DiceState.Symbol.PAPER: load("res://assets/icons/rps_paper.svg"),
 		DiceState.Symbol.SCISSORS: load("res://assets/icons/rps_scissors.svg"),
 	}
+	_face_shader = load("res://assets/shaders/studio_cube_face.gdshader")
 	_build_rig()
 	_refresh_visuals()
 
@@ -66,6 +77,20 @@ func grid_to_world(gp: Vector2i) -> Vector3:
 
 
 func _build_rig() -> void:
+	# Soft radial contact ambient-occlusion shadow grounded on the slab
+	var ao_quad := MeshInstance3D.new()
+	var ao_mesh := QuadMesh.new()
+	ao_mesh.size = Vector2(1.18, 1.18)
+	ao_quad.mesh = ao_mesh
+	ao_quad.position = Vector3(0.02, 0.004, 0.03)
+	ao_quad.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	var ao_mat := StandardMaterial3D.new()
+	ao_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ao_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ao_mat.albedo_texture = load("res://assets/icons/contact_shadow.svg")
+	ao_quad.material_override = ao_mat
+	add_child(ao_quad)
+
 	_edge_pivot = Node3D.new()
 	_edge_pivot.name = "EdgePivot"
 	add_child(_edge_pivot)
@@ -75,14 +100,14 @@ func _build_rig() -> void:
 	_cube_body.position = Vector3(0.0, HALF_SIZE, 0.0)
 	_edge_pivot.add_child(_cube_body)
 
-	# Structural dark seam body
+	# Matte dark anodized chassis creating crisp physical seams around all 6 faces
 	_core_mesh = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE)
 	_core_mesh.mesh = box
 	_core_mat = StandardMaterial3D.new()
-	_core_mat.albedo_color = UWPalette.INK_PRIMARY
-	_core_mat.roughness = 0.85
+	_core_mat.albedo_color = Color("#12151C")
+	_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_core_mesh.material_override = _core_mat
 	_cube_body.add_child(_core_mesh)
 
@@ -95,6 +120,7 @@ func _build_rig() -> void:
 		"west":   {"pos": Vector3(-HALF_SIZE - 0.002, 0.0, 0.0), "rot": Vector3(0.0, -90.0, 0.0)},
 	}
 
+	var fine_tex := UWPalette.get_fine_noise()
 	for key in face_defs.keys():
 		var def: Dictionary = face_defs[key]
 		var panel := MeshInstance3D.new()
@@ -104,11 +130,13 @@ func _build_rig() -> void:
 		panel.position = def["pos"]
 		panel.rotation_degrees = def["rot"]
 
-		var fmat := StandardMaterial3D.new()
-		fmat.roughness = 0.65
-		panel.material_override = fmat
+		var smat := ShaderMaterial.new()
+		smat.shader = _face_shader
+		smat.set_shader_parameter("fine_noise", fine_tex)
+		smat.set_shader_parameter("light_mul", float(FACE_LIGHT_MUL[key]))
+		panel.material_override = smat
 		_cube_body.add_child(panel)
-		_face_mats[key] = fmat
+		_face_mats[key] = smat
 
 		var icon_mesh := MeshInstance3D.new()
 		var iq := QuadMesh.new()
@@ -124,37 +152,56 @@ func _build_rig() -> void:
 		_icon_mats[key] = imat
 		_icon_meshes[key] = icon_mesh
 
-	# Crisp unit identifier on top face (always crisp in Blind Mode; subtle corner tag in Reveal Mode)
-	_unit_label_3d = Label3D.new()
-	_unit_label_3d.position = Vector3(0.0, HALF_SIZE + 0.012, 0.0)
-	_unit_label_3d.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	_unit_label_3d.pixel_size = 0.0055
-	_unit_label_3d.font_size = 46
-	_unit_label_3d.outline_size = 8
-	_unit_label_3d.modulate = UWPalette.PAPER_WHITE
-	_unit_label_3d.outline_modulate = UWPalette.INK_PRIMARY
-	_cube_body.add_child(_unit_label_3d)
+	# Minimalist tactile unit pips (•, ••, •••) inlaid near top-back edge — zero ugly Label3D text!
+	_pip_nodes.clear()
+	var pip_mat := StandardMaterial3D.new()
+	pip_mat.albedo_color = Color(0.98, 0.99, 1.0, 0.92)
+	pip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in range(3):
+		var pip := MeshInstance3D.new()
+		var pq := QuadMesh.new()
+		pq.size = Vector2(0.065, 0.065)
+		pip.mesh = pq
+		pip.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		pip.material_override = pip_mat
+		_cube_body.add_child(pip)
+		_pip_nodes.append(pip)
 
-	# Selection base ring on the slab around the active cube
-	_select_ring = MeshInstance3D.new()
-	var ring_q := QuadMesh.new()
-	ring_q.size = Vector2(0.98, 0.98)
-	_select_ring.mesh = ring_q
-	_select_ring.position = Vector3(0.0, 0.008, 0.0)
-	_select_ring.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(1.0, 1.0, 1.0, 0.92)
-	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_select_ring.material_override = rmat
-	_select_ring.visible = false
-	add_child(_select_ring)
+	# Precision 4-corner white broadcast reticle on the slab around the selected cube
+	_select_brackets = Node3D.new()
+	var b_mat := StandardMaterial3D.new()
+	b_mat.albedo_color = UWPalette.PAPER_WHITE
+	b_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var offsets := [
+		Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)
+	]
+	for off in offsets:
+		var bar_a := MeshInstance3D.new()
+		var qa := QuadMesh.new()
+		qa.size = Vector2(0.20, 0.045)
+		bar_a.mesh = qa
+		bar_a.position = Vector3(off.x * 0.39, 0.009, off.y * 0.47)
+		bar_a.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		bar_a.material_override = b_mat
+		_select_brackets.add_child(bar_a)
+
+		var bar_b := MeshInstance3D.new()
+		var qb := QuadMesh.new()
+		qb.size = Vector2(0.045, 0.20)
+		bar_b.mesh = qb
+		bar_b.position = Vector3(off.x * 0.47, 0.009, off.y * 0.39)
+		bar_b.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+		bar_b.material_override = b_mat
+		_select_brackets.add_child(bar_b)
+
+	_select_brackets.visible = false
+	add_child(_select_brackets)
 
 
 func set_selected(sel: bool) -> void:
 	is_selected = sel
 	if is_node_ready():
-		_select_ring.visible = sel
-		_core_mat.albedo_color = UWPalette.PAPER_WHITE if sel else UWPalette.INK_PRIMARY
+		_select_brackets.visible = sel
 
 
 func set_reveal_mode(reveal: bool) -> void:
@@ -195,34 +242,37 @@ func _refresh_visuals() -> void:
 
 	for key in map.keys():
 		var sym: int = map[key]
-		var fmat: StandardMaterial3D = _face_mats[key]
+		var smat: ShaderMaterial = _face_mats[key]
 		var imat: StandardMaterial3D = _icon_mats[key]
 		var imesh: MeshInstance3D = _icon_meshes[key]
 		if reveal_faces:
-			fmat.albedo_color = UWPalette.face_color(sym)
+			smat.set_shader_parameter("face_color", UWPalette.face_color(sym))
 			imat.albedo_texture = _rps_textures[sym]
 			imesh.visible = true
 		else:
-			fmat.albedo_color = blind_fill
+			smat.set_shader_parameter("face_color", blind_fill)
 			imesh.visible = false
 
-	_unit_label_3d.text = unit_label_text
-	if reveal_faces:
-		_unit_label_3d.position = Vector3(-0.24, HALF_SIZE + 0.012, -0.24)
-		_unit_label_3d.pixel_size = 0.0036
-	else:
-		_unit_label_3d.position = Vector3(0.0, HALF_SIZE + 0.012, 0.0)
-		_unit_label_3d.pixel_size = 0.0058
+	# Position subtle unit index pips (1, 2, or 3 dots) cleanly along the top-north rim
+	var count := die_idx + 1
+	var spacing := 0.11
+	var start_x := -0.5 * float(count - 1) * spacing
+	var y_pos := HALF_SIZE + 0.006
+	var z_pos := -0.31 if reveal_faces else 0.0
+	for i in range(3):
+		var pip := _pip_nodes[i]
+		pip.visible = i < count
+		if i < count:
+			pip.position = Vector3(start_x + float(i) * spacing, y_pos, z_pos)
 
-	_select_ring.visible = is_selected
-	_core_mat.albedo_color = UWPalette.PAPER_WHITE if is_selected else UWPalette.INK_PRIMARY
+	_select_brackets.visible = is_selected
 
 
 func animate_roll_path(dirs: Array[Vector2i]) -> void:
-	_select_ring.visible = false
+	_select_brackets.visible = false
 	for step_dir in dirs:
 		await animate_single_step(step_dir)
-	_select_ring.visible = is_selected
+	_select_brackets.visible = is_selected
 
 
 func animate_single_step(dir: Vector2i) -> void:

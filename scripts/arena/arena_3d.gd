@@ -4,25 +4,26 @@ extends Node3D
 signal cell_clicked(grid_pos: Vector2i)
 signal cube_clicked(player_idx: int, die_idx: int)
 
-const CELL_STEP := 1.08
-const SLAB_SIZE := 0.99
-const SLAB_HEIGHT := 0.16
-const ICON_QUAD_SIZE := 0.60
+const CELL_STEP := 1.09
+const SLAB_SIZE := 0.97
+const SLAB_HEIGHT := 0.15
+const ICON_QUAD_SIZE := 0.62
 
 var _camera: Camera3D
 var _slabs_root: Node3D
 var _fleet_root: Node3D
 var _path_markers_root: Node3D
 
-var _slab_top_mats: Array[StandardMaterial3D] = []
-var _slab_rim_mats: Array[StandardMaterial3D] = []
+var _slab_shader_mats: Array[ShaderMaterial] = []
 var _slab_icon_mats: Array[StandardMaterial3D] = []
 var _challenge_badges: Dictionary = {} # Vector2i -> MeshInstance3D
 var _challenge_mats: Dictionary = {} # Vector2i -> StandardMaterial3D
 var _waypoint_labels: Array[Label3D] = []
 
-var _fleet_rigs: Array = [[], []] # [player][die_idx] -> CubeRig3D
+var _fleet_rigs: Array = [[], []]
 var _rps_textures: Dictionary = {}
+var _slab_shader: Shader
+var _ao_tex: Texture2D
 
 
 func _ready() -> void:
@@ -31,6 +32,8 @@ func _ready() -> void:
 		DiceState.Symbol.PAPER: load("res://assets/icons/rps_paper.svg"),
 		DiceState.Symbol.SCISSORS: load("res://assets/icons/rps_scissors.svg"),
 	}
+	_slab_shader = load("res://assets/shaders/obsidian_slab.gdshader")
+	_ao_tex = load("res://assets/icons/contact_shadow.svg")
 	_setup_studio_environment()
 	_build_monolith_grid()
 	_build_fleet_rigs()
@@ -44,54 +47,42 @@ func _setup_studio_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#E2E5EC")
+	env.background_color = Color("#CFD4DD")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#F1F4F8")
-	env.ambient_light_energy = 0.50
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-58.0, -24.0, 0.0)
-	sun.light_energy = 0.44
+	sun.rotation_degrees = Vector3(-56.0, -24.0, 0.0)
+	sun.light_energy = 0.48
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 30.0
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
 
-	# Unshaded architectural concrete studio floor so #E2E5EC never blows out to white
+	# Textured cast-concrete studio floor directly beneath all 49 obsidian blocks (Ref Image 1)
 	var floor_mesh := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(46.0, 38.0)
+	pm.size = Vector2(28.0, 22.0)
 	floor_mesh.mesh = pm
-	floor_mesh.position = Vector3(0.0, -SLAB_HEIGHT - 0.02, 0.0)
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color("#E2E5EC")
-	floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	floor_mesh.material_override = floor_mat
+	floor_mesh.position = Vector3(0.0, -SLAB_HEIGHT, -0.4)
+	var concrete_mat := ShaderMaterial.new()
+	concrete_mat.shader = load("res://assets/shaders/studio_concrete.gdshader")
+	concrete_mat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
+	concrete_mat.set_shader_parameter("fine_noise", UWPalette.get_fine_noise())
+	floor_mesh.material_override = concrete_mat
 	add_child(floor_mesh)
 
-	# Recessed dark plinth framing the 7x7 monolith stage
-	var plinth := MeshInstance3D.new()
-	var pbox := BoxMesh.new()
-	var total_span := BoardState.SIZE * CELL_STEP + 0.24
-	pbox.size = Vector3(total_span, 0.05, total_span)
-	plinth.mesh = pbox
-	plinth.position = Vector3(0.0, -SLAB_HEIGHT - 0.005, 0.0)
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color("#07090D")
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	plinth.material_override = pmat
-	add_child(plinth)
-
-	# Pitched 3D Perspective Studio Camera framed cleanly between Top Diagram & Bottom Bar
+	# Pitched 3D Perspective Studio Camera
 	_camera = Camera3D.new()
 	_camera.name = "StudioCamera3D"
 	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_camera.fov = 33.5
-	_camera.position = Vector3(0.0, 11.55, 9.95)
+	_camera.position = Vector3(0.0, 11.45, 9.85)
 	add_child(_camera)
-	_camera.look_at(Vector3(0.0, -0.18, -0.22), Vector3.UP)
+	_camera.look_at(Vector3(0.0, -0.18, -0.24), Vector3.UP)
 
 
 func _build_monolith_grid() -> void:
@@ -103,9 +94,19 @@ func _build_monolith_grid() -> void:
 	_path_markers_root.name = "PathMarkersRoot"
 	add_child(_path_markers_root)
 
-	_slab_top_mats.clear()
-	_slab_rim_mats.clear()
+	_slab_shader_mats.clear()
 	_slab_icon_mats.clear()
+
+	var fine_tex := UWPalette.get_fine_noise()
+	var skirt_mat := StandardMaterial3D.new()
+	skirt_mat.albedo_color = UWPalette.SLAB_SIDE
+	skirt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	var drop_shadow_mat := StandardMaterial3D.new()
+	drop_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop_shadow_mat.albedo_texture = _ao_tex
+	drop_shadow_mat.albedo_color = Color(0.0, 0.0, 0.0, 0.72)
 
 	for r in range(BoardState.SIZE):
 		for c in range(BoardState.SIZE):
@@ -116,40 +117,45 @@ func _build_monolith_grid() -> void:
 			slab_holder.position = wpos
 			_slabs_root.add_child(slab_holder)
 
-			# Outer beveled dark base/rim block
+			# Individual soft drop shadow onto the poured concrete floor (visible in tile gutters!)
+			var sh_quad := MeshInstance3D.new()
+			var sq := QuadMesh.new()
+			sq.size = Vector2(SLAB_SIZE * 1.18, SLAB_SIZE * 1.18)
+			sh_quad.mesh = sq
+			sh_quad.position = Vector3(0.04, -SLAB_HEIGHT + 0.002, 0.05)
+			sh_quad.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+			sh_quad.material_override = drop_shadow_mat
+			slab_holder.add_child(sh_quad)
+
+			# Extruded matte obsidian side skirt
 			var base_block := MeshInstance3D.new()
 			var b_mesh := BoxMesh.new()
 			b_mesh.size = Vector3(SLAB_SIZE, SLAB_HEIGHT, SLAB_SIZE)
 			base_block.mesh = b_mesh
 			base_block.position = Vector3(0.0, -SLAB_HEIGHT * 0.5, 0.0)
-			var rim_mat := StandardMaterial3D.new()
-			rim_mat.albedo_color = UWPalette.SLAB_RIM
-			rim_mat.roughness = 0.78
-			base_block.material_override = rim_mat
+			base_block.material_override = skirt_mat
 			slab_holder.add_child(base_block)
-			_slab_rim_mats.append(rim_mat)
 
-			# Matte obsidian inset top cap
+			# Machined chamfered obsidian top cap (procedural grain + 45° bevel shader)
 			var top_cap := MeshInstance3D.new()
 			var t_q := QuadMesh.new()
-			t_q.size = Vector2(SLAB_SIZE - 0.05, SLAB_SIZE - 0.05)
+			t_q.size = Vector2(SLAB_SIZE, SLAB_SIZE)
 			top_cap.mesh = t_q
-			top_cap.position = Vector3(0.0, 0.002, 0.0)
+			top_cap.position = Vector3(0.0, 0.001, 0.0)
 			top_cap.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-			var top_mat := StandardMaterial3D.new()
-			top_mat.albedo_color = Color("#0F1219")
-			top_mat.roughness = 0.96
-			top_mat.metallic_specular = 0.08
-			top_cap.material_override = top_mat
+			var smat := ShaderMaterial.new()
+			smat.shader = _slab_shader
+			smat.set_shader_parameter("fine_noise", fine_tex)
+			top_cap.material_override = smat
 			slab_holder.add_child(top_cap)
-			_slab_top_mats.append(top_mat)
+			_slab_shader_mats.append(smat)
 
-			# Crisp white RPS silhouette decal
+			# Crisp white anatomical RPS hand silhouette
 			var icon_decal := MeshInstance3D.new()
 			var i_q := QuadMesh.new()
 			i_q.size = Vector2(ICON_QUAD_SIZE, ICON_QUAD_SIZE)
 			icon_decal.mesh = i_q
-			icon_decal.position = Vector3(0.0, 0.005, 0.0)
+			icon_decal.position = Vector3(0.0, 0.004, 0.0)
 			icon_decal.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 			var icon_mat := StandardMaterial3D.new()
 			icon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -159,12 +165,12 @@ func _build_monolith_grid() -> void:
 			slab_holder.add_child(icon_decal)
 			_slab_icon_mats.append(icon_mat)
 
-			# Gold Diamond (⋄) badge mesh (shown on Challenge Cells)
+			# Brushed champagne-gold diamond (⋄) inlay on Challenge Cells
 			var diamond := MeshInstance3D.new()
 			var dq := QuadMesh.new()
-			dq.size = Vector2(0.17, 0.17)
+			dq.size = Vector2(0.13, 0.13)
 			diamond.mesh = dq
-			diamond.position = Vector3(0.33, 0.007, -0.33)
+			diamond.position = Vector3(0.32, 0.006, -0.32)
 			diamond.rotation_degrees = Vector3(-90.0, 45.0, 0.0)
 			var dmat := StandardMaterial3D.new()
 			dmat.albedo_color = UWPalette.CHALLENGE_GOLD
@@ -211,7 +217,6 @@ func rebuild_from_match(match_state: MatchState, p0_reveal: bool, p1_reveal: boo
 
 
 func refresh_board_overlays(match_state: MatchState, p0_reveal: bool, p1_reveal: bool) -> void:
-	# Update cube selection & face visibility
 	for p in range(2):
 		var rev := p0_reveal if p == 0 else p1_reveal
 		for d in range(MatchState.FLEET_SIZE):
@@ -227,7 +232,6 @@ func refresh_board_overlays(match_state: MatchState, p0_reveal: bool, p1_reveal:
 			)
 			rig.set_selected(sel)
 
-	# Compute queued path cells & legal next adjacent cells
 	var path_cells: Array[Vector2i] = []
 	var legal_cells: Array[Vector2i] = []
 
@@ -245,6 +249,7 @@ func refresh_board_overlays(match_state: MatchState, p0_reveal: bool, p1_reveal:
 		for c in range(BoardState.SIZE):
 			var gp := Vector2i(c, r)
 			var idx := r * BoardState.SIZE + c
+			var smat: ShaderMaterial = _slab_shader_mats[idx]
 			var is_chal := match_state.board.is_challenge_cell(gp)
 			var is_charged := match_state.board.is_challenge_charged(gp)
 
@@ -255,16 +260,16 @@ func refresh_board_overlays(match_state: MatchState, p0_reveal: bool, p1_reveal:
 				bmat.albedo_color = UWPalette.CHALLENGE_GOLD if is_charged else UWPalette.CHALLENGE_GOLD_DIM
 
 			if path_cells.has(gp):
-				_slab_top_mats[idx].albedo_color = UWPalette.PATH_SLAB_FILL
-				_slab_rim_mats[idx].albedo_color = UWPalette.PATH_ROSE
+				smat.set_shader_parameter("state_mode", 3)
+				smat.set_shader_parameter("accent_color", UWPalette.PATH_ROSE)
 			elif legal_cells.has(gp):
-				_slab_top_mats[idx].albedo_color = UWPalette.LEGAL_SLAB_FILL
-				_slab_rim_mats[idx].albedo_color = UWPalette.LEGAL_MINT
+				smat.set_shader_parameter("state_mode", 2)
+				smat.set_shader_parameter("accent_color", UWPalette.LEGAL_MINT)
+			elif is_chal:
+				smat.set_shader_parameter("state_mode", 1 if is_charged else 4)
+				smat.set_shader_parameter("accent_color", UWPalette.CHALLENGE_GOLD)
 			else:
-				_slab_top_mats[idx].albedo_color = UWPalette.SLAB_TOP
-				_slab_rim_mats[idx].albedo_color = (
-					UWPalette.CHALLENGE_GOLD if is_charged else UWPalette.SLAB_RIM
-				)
+				smat.set_shader_parameter("state_mode", 0)
 
 	_rebuild_waypoint_markers(path_cells)
 
@@ -274,17 +279,19 @@ func _rebuild_waypoint_markers(path_cells: Array[Vector2i]) -> void:
 		lbl.queue_free()
 	_waypoint_labels.clear()
 
+	var mono := UWPalette.font_mono()
 	for i in range(path_cells.size()):
 		var gp := path_cells[i]
 		var wpos := grid_to_world(gp)
 		var lbl := Label3D.new()
+		lbl.font = mono
 		lbl.text = str(i + 1)
-		lbl.position = Vector3(wpos.x - 0.32, 0.015, wpos.z - 0.30)
+		lbl.position = Vector3(wpos.x - 0.31, 0.012, wpos.z - 0.30)
 		lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-		lbl.pixel_size = 0.0046
+		lbl.pixel_size = 0.0038
 		lbl.font_size = 44
-		lbl.outline_size = 8
-		lbl.modulate = UWPalette.PATH_ROSE
+		lbl.outline_size = 6
+		lbl.modulate = Color("#FFE4E8")
 		lbl.outline_modulate = UWPalette.INK_PRIMARY
 		_path_markers_root.add_child(lbl)
 		_waypoint_labels.append(lbl)
@@ -304,17 +311,14 @@ func flash_landing_slab(gp: Vector2i, delta: int) -> void:
 	if gp.x < 0 or gp.x >= BoardState.SIZE or gp.y < 0 or gp.y >= BoardState.SIZE:
 		return
 	var idx := gp.y * BoardState.SIZE + gp.x
-	var flash_col := UWPalette.SLAB_RIM
+	var smat: ShaderMaterial = _slab_shader_mats[idx]
+	var flash_col := UWPalette.PAPER_WHITE
 	if delta > 0:
 		flash_col = UWPalette.LEGAL_MINT
 	elif delta < 0:
 		flash_col = UWPalette.FLEET_CRIMSON
-	else:
-		flash_col = UWPalette.PAPER_WHITE
-
-	_slab_rim_mats[idx].albedo_color = flash_col
-	var tw := create_tween()
-	tw.tween_property(_slab_rim_mats[idx], "albedo_color", UWPalette.SLAB_RIM, 0.55)
+	smat.set_shader_parameter("state_mode", 3)
+	smat.set_shader_parameter("accent_color", flash_col)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -328,7 +332,6 @@ func _handle_screen_click(screen_pos: Vector2) -> void:
 	var ray_origin := _camera.project_ray_origin(screen_pos)
 	var ray_dir := _camera.project_ray_normal(screen_pos)
 
-	# 1. Check direct 3D AABB hit on standing fleet cubes (closest hit wins)
 	var best_dist := INF
 	var hit_p := -1
 	var hit_d := -1
@@ -352,7 +355,6 @@ func _handle_screen_click(screen_pos: Vector2) -> void:
 		cube_clicked.emit(hit_p, hit_d)
 		return
 
-	# 2. Intersect ground slab plane y = 0.0
 	var ground := Plane(Vector3.UP, 0.0)
 	var g_hit = ground.intersects_ray(ray_origin, ray_dir)
 	if g_hit == null:
