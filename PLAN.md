@@ -39,7 +39,7 @@ Rules for agents: `AGENTS.md`. Visual & Godot 4.6 3D/UI spec: `DESIGN.md`. Sessi
 
 ### 3.1 Board & Fleet Setup
 - **$7 \times 7$ Monolith Grid (49 slabs):** Balanced pseudo-random Rock, Paper, Scissors slabs + **5 Gold Diamond (`⋄`) Challenge Cells** (`B2, C3, D4, E5, F6`) with a **3-turn recharge cooldown** after firing.
-- **Fleets:** Crimson (`R1, R2, R3` at `A1, A2, B1`) vs. Cobalt (`B1, B2, B3` at `G7, G6, F7`).
+- **Fleets:** Crimson (`R1, R2, R3` at `A1, A2, A3`) vs. Cobalt (`B1, B2, B3` at `G7, G6, G5`) — aligned along opposite home ranks so all 3 fleet cubes have open lanes on Turn 1.
 - **Cube Faces:** Every cube carries **2 Rock (Lime `#7CCF35`), 2 Paper (Amber `#F4B41A`), 2 Scissors (Coral `#E53935`)** faces in Memorize/Reveal view (matching the *University War* reference cube). Once `LOCKDOWN` starts, faces switch to **masked obsidian/team trim** so orientation must be tracked in your head (with an optional *Cadet Practice* toggle to leave faces visible while learning).
 
 ### 3.2 Exact 3D Cube Rotation Cycles

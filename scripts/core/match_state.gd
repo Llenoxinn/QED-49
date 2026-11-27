@@ -28,8 +28,8 @@ const TARGET_ROUND_WINS := 3
 const MAX_ROUNDS := 5
 const TIEBREAKER_PLIES := 40 # 20 full turns
 
-const START_POS_P0: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)] # A1, A2, B1
-const START_POS_P1: Array[Vector2i] = [Vector2i(6, 6), Vector2i(5, 6), Vector2i(6, 5)] # G7, G6, F7
+const START_POS_P0: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)] # A1, A2, A3
+const START_POS_P1: Array[Vector2i] = [Vector2i(6, 6), Vector2i(5, 6), Vector2i(4, 6)] # G7, G6, G5
 
 const ROUND_CONFIGS: Array[Dictionary] = [
 	{"name": "Axiom I",      "mem": 90.0, "turn": 25.0, "nets": 1, "op_shown": true,  "cd": 3},
