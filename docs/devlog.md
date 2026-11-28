@@ -4,6 +4,21 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-28 (Session 6b) — HUD Revamp: Side Columns
+- **Model:** Claude Opus 5.5
+- **Done:**
+  - Rewrote `BroadcastHUD` (same signals and `refresh_all` signature): RED/BLUE team panels (score figure + `+5` track, round pips, perk keys) and phase card / controls card in side columns on the empty floor; turn module (contestant, step ribbon, `출발`, `[N]칸 이동` + clock bar) stays top-centre. The old floating banner that covered the red fleet during Memorize is gone.
+  - One paper-and-ink language: square `2px` ink borders, palette tokens only (removed stock Tailwind greys/pinks/blues), `14/18/24/44` type scale (was 11–13px), `40px` keys with every shortcut printed, active team = border + `TO MOVE` tag. Speech-bubble drop shadow removed.
+  - HUD no longer rebuilds arrows/actions/StyleBoxes every frame (keyed caches).
+  - W5 review (Haiku): added bot-turn guards on roll and phase actions; replaced the "arrives in M3" dev copy. Rejected "Label has no `normal` StyleBox" (it does; the tag renders filled).
+  - Verified: renders at 1920x1080 in Memorize and Path phases; `105 passed, 0 failed`.
+- **Stopped at:** HUD revamp done. Not checked: other aspect ratios (only 16:9 rendered), challenge/reaction/round-over cards (code-reviewed, not rendered).
+- **Open decisions:**
+  1. Owner "go M3" (unchanged).
+- **Next step:** Owner playtest; on "go M3", the Net Fold Lab + Challenge Keypad slot into the phase card.
+
+---
+
 ## 2026-11-28 (Session 6) — Rugged Lit Material Pass
 - **Model:** Claude Opus 5.5
 - **Done:**
