@@ -8,6 +8,7 @@ const CELL_STEP := 1.09
 const SLAB_SIZE := 0.97
 const SLAB_HEIGHT := 0.15
 const ICON_QUAD_SIZE := 0.62
+const WORN_DECAL := preload("res://assets/shaders/worn_decal.gdshader")
 
 var _camera: Camera3D
 var _slabs_root: Node3D
@@ -15,7 +16,7 @@ var _fleet_root: Node3D
 var _path_markers_root: Node3D
 
 var _slab_shader_mats: Array[ShaderMaterial] = []
-var _slab_icon_mats: Array[StandardMaterial3D] = []
+var _slab_icon_mats: Array[ShaderMaterial] = []
 var _challenge_badges: Dictionary = {} # Vector2i -> MeshInstance3D
 var _challenge_mats: Dictionary = {} # Vector2i -> StandardMaterial3D
 var _waypoint_labels: Array[Label3D] = []
@@ -23,7 +24,6 @@ var _waypoint_labels: Array[Label3D] = []
 var _fleet_rigs: Array = [[], []]
 var _rps_textures: Dictionary = {}
 var _slab_shader: Shader
-var _ao_tex: Texture2D
 
 
 func _ready() -> void:
@@ -33,7 +33,6 @@ func _ready() -> void:
 		DiceState.Symbol.SCISSORS: load("res://assets/icons/rps_scissors.svg"),
 	}
 	_slab_shader = load("res://assets/shaders/obsidian_slab.gdshader")
-	_ao_tex = load("res://assets/icons/contact_shadow.svg")
 	_setup_studio_environment()
 	_build_monolith_grid()
 	_build_fleet_rigs()
@@ -49,16 +48,19 @@ func _setup_studio_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#CFD4DD")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#F1F4F8")
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ambient_light_color = Color("#E4E7EC")
+	env.ambient_light_energy = 0.22
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.95
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-56.0, -24.0, 0.0)
-	sun.light_energy = 0.48
+	sun.rotation_degrees = Vector3(-40.0, -50.0, 0.0) # low front-left key so shadows rake visibly
+	sun.light_energy = 0.85
+	sun.light_color = Color("#FFF4E6")
 	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
 	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
 
@@ -99,14 +101,8 @@ func _build_monolith_grid() -> void:
 
 	var fine_tex := UWPalette.get_fine_noise()
 	var skirt_mat := StandardMaterial3D.new()
-	skirt_mat.albedo_color = UWPalette.SLAB_SIDE
-	skirt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-	var drop_shadow_mat := StandardMaterial3D.new()
-	drop_shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop_shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop_shadow_mat.albedo_texture = _ao_tex
-	drop_shadow_mat.albedo_color = Color(0.0, 0.0, 0.0, 0.72)
+	skirt_mat.albedo_color = UWPalette.SLAB_SIDE.lightened(0.06)
+	skirt_mat.roughness = 0.9
 
 	for r in range(BoardState.SIZE):
 		for c in range(BoardState.SIZE):
@@ -116,16 +112,6 @@ func _build_monolith_grid() -> void:
 			var slab_holder := Node3D.new()
 			slab_holder.position = wpos
 			_slabs_root.add_child(slab_holder)
-
-			# Individual soft drop shadow onto the poured concrete floor (visible in tile gutters!)
-			var sh_quad := MeshInstance3D.new()
-			var sq := QuadMesh.new()
-			sq.size = Vector2(SLAB_SIZE * 1.18, SLAB_SIZE * 1.18)
-			sh_quad.mesh = sq
-			sh_quad.position = Vector3(0.04, -SLAB_HEIGHT + 0.002, 0.05)
-			sh_quad.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-			sh_quad.material_override = drop_shadow_mat
-			slab_holder.add_child(sh_quad)
 
 			# Extruded matte obsidian side skirt
 			var base_block := MeshInstance3D.new()
@@ -157,10 +143,13 @@ func _build_monolith_grid() -> void:
 			icon_decal.mesh = i_q
 			icon_decal.position = Vector3(0.0, 0.004, 0.0)
 			icon_decal.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-			var icon_mat := StandardMaterial3D.new()
-			icon_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			icon_mat.albedo_color = UWPalette.ICON_CHALK
-			icon_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			# Lit, scuffed chalk paint so the glyphs sit in the same light as the stone.
+			var icon_mat := ShaderMaterial.new()
+			icon_mat.shader = WORN_DECAL
+			icon_mat.set_shader_parameter("fine_noise", fine_tex)
+			icon_mat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
+			icon_mat.set_shader_parameter("tint", UWPalette.ICON_CHALK.darkened(0.06))
+			icon_mat.set_shader_parameter("seed", Vector2(c * 0.31, r * 0.47))
 			icon_decal.material_override = icon_mat
 			slab_holder.add_child(icon_decal)
 			_slab_icon_mats.append(icon_mat)
@@ -174,7 +163,8 @@ func _build_monolith_grid() -> void:
 			diamond.rotation_degrees = Vector3(-90.0, 45.0, 0.0)
 			var dmat := StandardMaterial3D.new()
 			dmat.albedo_color = UWPalette.CHALLENGE_GOLD
-			dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dmat.metallic = 0.3 # mostly paint: full metal went dark bronze under low ambient
+			dmat.roughness = 0.45
 			diamond.material_override = dmat
 			diamond.visible = false
 			slab_holder.add_child(diamond)
@@ -205,7 +195,7 @@ func rebuild_from_match(match_state: MatchState, p0_reveal: bool, p1_reveal: boo
 			var gp := Vector2i(c, r)
 			var idx := r * BoardState.SIZE + c
 			var sym := match_state.board.get_symbol(gp)
-			_slab_icon_mats[idx].albedo_texture = _rps_textures[sym]
+			_slab_icon_mats[idx].set_shader_parameter("icon_tex", _rps_textures[sym])
 
 	for p in range(2):
 		var rev := p0_reveal if p == 0 else p1_reveal

@@ -50,7 +50,8 @@ Every element in the UI prototype maps directly to native Godot 4.6 nodes with z
 
 1. **3D Perspective Board & Rolling Cubes (`Arena3D.tscn`):**
    - `Camera3D`: `projection = PROJECTION_PERSPECTIVE`, `fov = 34.0`, `position = Vector3(0.0, 8.6, 7.4)`, `look_at(Vector3(0.0, -0.2, 0.35))`.
-   - `DirectionalLight3D` (`rotation_degrees = Vector3(-58, -24, 0)`, soft shadow enabled) + ambient `Environment` (`ambient_light_color = Color("#F1F5F9")`, `ambient_light_energy = 0.65`).
+   - `DirectionalLight3D` (`rotation_degrees = Vector3(-40, -50, 0)`, a low front-left key so real cast shadows rake across the slabs; `light_energy = 0.85`, warm `#FFF4E6`, `shadow_blur = 1.6`) + `Environment` (`ambient_light_color = Color("#E4E7EC")`, `ambient_light_energy = 0.22`, `TONE_MAPPER_FILMIC`, exposure `0.95`).
+   - **Rugged lit materials (no `unshaded`):** honed basalt slabs (edge grime, chipped arrises, scuff scratches), chipped enamel cube faces exposing dark steel, stained poured concrete, and RPS glyphs as scuffed paint via `worn_decal.gdshader`. Wear on cubes is seeded per face (not by world position) so it never swims during a roll; highlight states (legal / path / charged) add emission so they read in shadow.
    - **Tile Slabs (`49 × StaticBody3D`):** `MeshInstance3D` (`BoxMesh` `size = Vector3(1.0, 0.16, 1.0)`, spaced at `1.07` units) + flat top `QuadMesh` decal carrying the crisp mipmapped SVG hand silhouette + `CollisionShape3D` (`BoxShape3D`) for mouse raycast clicks.
    - **Edge-Pivot Cube Roll (`CubeRig3D.tscn`):**
      ```gdscript
@@ -70,7 +71,7 @@ Every element in the UI prototype maps directly to native Godot 4.6 nodes with z
 
 ## 5. Assets & Licences Log (`AGENTS.md` P7)
 
-- **Geometry, Shaders & Icons:** 100% original procedural `BoxMesh` / `QuadMesh`, `studio_concrete.gdshader`, `obsidian_slab.gdshader`, `studio_cube_face.gdshader`, and hand-authored anatomical RPS & broadcast Hangul SVGs (`CC0 / MIT` by Dexter Juevesano).
+- **Geometry, Shaders & Icons:** 100% original procedural `BoxMesh` / `QuadMesh`, `studio_concrete.gdshader`, `obsidian_slab.gdshader`, `studio_cube_face.gdshader`, `worn_decal.gdshader`, and hand-authored anatomical RPS & broadcast Hangul SVGs (`CC0 / MIT` by Dexter Juevesano).
 - **Bundled Fonts (`res://assets/fonts/`, `OFL-LICENSE.txt`):**
   - **Archivo Bold** (`Archivo-Bold.ttf`, 192 KB) — SIL Open Font License 1.1 (`Omnibus-Type`).
   - **JetBrains Mono Bold** (`JetBrainsMono-Bold.ttf`, 274 KB) — SIL Open Font License 1.1 (`JetBrains`).

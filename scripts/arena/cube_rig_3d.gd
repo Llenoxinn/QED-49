@@ -6,15 +6,7 @@ const HALF_SIZE := CUBE_SIZE * 0.5
 const FACE_PANEL_SIZE := 0.81
 const ICON_PANEL_SIZE := 0.56
 const ROLL_STEP_SECONDS := 0.16
-
-const FACE_LIGHT_MUL := {
-	"top": 1.02,
-	"south": 0.85,
-	"east": 0.75,
-	"west": 0.79,
-	"north": 0.72,
-	"bottom": 0.64,
-}
+const WORN_DECAL := preload("res://assets/shaders/worn_decal.gdshader")
 
 var player_idx: int = 0
 var die_idx: int = 0
@@ -34,7 +26,7 @@ var _select_brackets: Node3D
 var _pip_nodes: Array[MeshInstance3D] = []
 
 var _face_mats: Dictionary = {} # key -> ShaderMaterial
-var _icon_mats: Dictionary = {} # key -> StandardMaterial3D
+var _icon_mats: Dictionary = {} # key -> ShaderMaterial
 var _icon_meshes: Dictionary = {} # key -> MeshInstance3D
 var _rps_textures: Dictionary = {}
 var _face_shader: Shader
@@ -106,8 +98,9 @@ func _build_rig() -> void:
 	box.size = Vector3(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE)
 	_core_mesh.mesh = box
 	_core_mat = StandardMaterial3D.new()
-	_core_mat.albedo_color = Color("#12151C")
-	_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_core_mat.albedo_color = Color("#1A1C20")
+	_core_mat.metallic = 0.6
+	_core_mat.roughness = 0.45
 	_core_mesh.material_override = _core_mat
 	_cube_body.add_child(_core_mesh)
 
@@ -133,7 +126,10 @@ func _build_rig() -> void:
 		var smat := ShaderMaterial.new()
 		smat.shader = _face_shader
 		smat.set_shader_parameter("fine_noise", fine_tex)
-		smat.set_shader_parameter("light_mul", float(FACE_LIGHT_MUL[key]))
+		smat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
+		# Seed from name+face (name is set before add_child) so every face wears differently.
+		var face_seed := Vector2(float(hash(String(name) + key) % 997) / 97.0, float(hash(key) % 991) / 89.0)
+		smat.set_shader_parameter("seed", face_seed)
 		panel.material_override = smat
 		_cube_body.add_child(panel)
 		_face_mats[key] = smat
@@ -143,10 +139,12 @@ func _build_rig() -> void:
 		iq.size = Vector2(ICON_PANEL_SIZE, ICON_PANEL_SIZE)
 		icon_mesh.mesh = iq
 		icon_mesh.position = Vector3(0.0, 0.0, 0.003)
-		var imat := StandardMaterial3D.new()
-		imat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		imat.albedo_color = UWPalette.INK_PRIMARY
-		imat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var imat := ShaderMaterial.new()
+		imat.shader = WORN_DECAL
+		imat.set_shader_parameter("fine_noise", fine_tex)
+		imat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
+		imat.set_shader_parameter("tint", UWPalette.INK_PRIMARY)
+		imat.set_shader_parameter("seed", face_seed + Vector2(0.5, 0.25))
 		icon_mesh.material_override = imat
 		panel.add_child(icon_mesh)
 		_icon_mats[key] = imat
@@ -243,11 +241,11 @@ func _refresh_visuals() -> void:
 	for key in map.keys():
 		var sym: int = map[key]
 		var smat: ShaderMaterial = _face_mats[key]
-		var imat: StandardMaterial3D = _icon_mats[key]
+		var imat: ShaderMaterial = _icon_mats[key]
 		var imesh: MeshInstance3D = _icon_meshes[key]
 		if reveal_faces:
 			smat.set_shader_parameter("face_color", UWPalette.face_color(sym))
-			imat.albedo_texture = _rps_textures[sym]
+			imat.set_shader_parameter("icon_tex", _rps_textures[sym])
 			imesh.visible = true
 		else:
 			smat.set_shader_parameter("face_color", blind_fill)

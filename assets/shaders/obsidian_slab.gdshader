@@ -1,29 +1,41 @@
 shader_type spatial;
-render_mode unshaded, cull_back;
+render_mode cull_back;
 
 uniform sampler2D fine_noise : repeat_enable, filter_linear_mipmap;
-uniform vec3 fill_color : source_color = vec3(0.075, 0.086, 0.114);
-uniform vec3 bevel_light : source_color = vec3(0.220, 0.247, 0.310);
-uniform vec3 bevel_dark : source_color = vec3(0.031, 0.035, 0.051);
+uniform vec3 fill_color : source_color = vec3(0.125, 0.128, 0.136);
+uniform vec3 bevel_light : source_color = vec3(0.300, 0.305, 0.315);
+uniform vec3 bevel_dark : source_color = vec3(0.040, 0.042, 0.048);
 uniform vec3 accent_color : source_color = vec3(0.0, 0.0, 0.0);
 uniform int state_mode = 0; // 0=normal, 1=challenge_charged, 2=legal_step, 3=queued_path, 4=challenge_dim
 
 void fragment() {
-	float grain = (texture(fine_noise, UV * 3.4).r - 0.5) * 0.026;
-	// Subtle top-to-bottom anodized studio sheen
-	float sheen = (1.0 - UV.y) * 0.024;
-	vec3 col = fill_color + vec3(grain + sheen);
+	// Per-slab offset so 49 slabs don't share one identical noise patch.
+	vec2 seed = fract(NODE_POSITION_WORLD.xz * 0.37);
+	float n1 = texture(fine_noise, UV * 1.3 + seed).r;
+	float n2 = texture(fine_noise, UV * 4.7 + seed * 2.0 + vec2(0.31, 0.17)).r;
+	float n3 = texture(fine_noise, UV * 13.0 + seed * 3.0).r;
 
-	// 45-degree machined outer bevel around the slab perimeter
-	float bw = 0.048;
-	bool in_bevel = (UV.x < bw || UV.x > 1.0 - bw || UV.y < bw || UV.y > 1.0 - bw);
-	if (in_bevel) {
-		// Top & Left catch key light; Bottom & Right fall into shadow
+	// Honed basalt: blotchy tone + fine mineral speckle.
+	vec3 col = fill_color * (0.80 + 0.40 * n1) + vec3((n3 - 0.5) * 0.035);
+
+	// Machined bevel band, catching the key light top-left.
+	vec2 d = min(UV, 1.0 - UV);
+	float edge = min(d.x, d.y);
+	float bw = 0.045;
+	if (edge < bw) {
 		float lit = ((1.0 - UV.y) + (1.0 - UV.x)) * 0.5;
-		col = mix(bevel_dark, bevel_light, smoothstep(0.25, 0.75, lit));
+		col = mix(bevel_dark, bevel_light, smoothstep(0.25, 0.75, lit)) * (0.85 + 0.3 * n2);
 	}
+	// Grime packed into the edge, then chips knocked out of the arris.
+	col *= mix(0.72, 1.0, smoothstep(0.0, 0.10, edge));
+	float chip = step(edge, 0.015 + 0.045 * n2) * step(0.62, n3);
+	col = mix(col, bevel_light * 1.35, chip * 0.85);
 
-	// Precision inset broadcast graphics (replaces cartoon solid borders)
+	// Sparse scuff scratches from cubes being dragged across.
+	float s = abs(fract((UV.x * 0.62 + UV.y) * 19.0 + n1 * 4.0) - 0.5);
+	float scratch = (1.0 - smoothstep(0.0, 0.025, s)) * step(0.70, n2);
+	col += scratch * 0.045;
+
 	float inset = 0.072;
 	float stroke = 0.022;
 	bool on_frame = (
@@ -31,25 +43,32 @@ void fragment() {
 		&& (UV.x < inset + stroke || UV.x > 1.0 - inset - stroke || UV.y < inset + stroke || UV.y > 1.0 - inset - stroke)
 	);
 
+	vec3 glow = vec3(0.0);
 	if (state_mode == 1 && on_frame) {
-		// Brushed champagne-gold hairline frame for charged Challenge Cells
 		col = mix(col, accent_color, 0.78);
+		glow = accent_color * 0.25;
 	} else if (state_mode == 4 && on_frame) {
 		col = mix(col, accent_color, 0.32);
 	} else if (state_mode == 2) {
-		// Legal step: subtle emerald tint + crisp 4-corner broadcast reticle brackets
 		col = mix(col, vec3(0.06, 0.16, 0.13), 0.55);
+		glow = vec3(0.06, 0.16, 0.13) * 0.5;
 		bool corner_zone = (UV.x < 0.24 || UV.x > 0.76) && (UV.y < 0.24 || UV.y > 0.76);
 		if (on_frame && corner_zone) {
 			col = accent_color;
+			glow = accent_color * 0.45;
 		}
 	} else if (state_mode == 3) {
-		// Queued path: subtle deep wine tint + crisp crimson frame
 		col = mix(col, vec3(0.18, 0.07, 0.11), 0.65);
+		glow = vec3(0.18, 0.07, 0.11) * 0.5;
 		if (on_frame) {
 			col = accent_color;
+			glow = accent_color * 0.45;
 		}
 	}
 
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
+	// Highlight states emit a little so they stay readable in shadow.
+	EMISSION = glow;
+	ROUGHNESS = clamp(mix(0.50, 0.88, n2) - scratch * 0.25 + chip * 0.1, 0.0, 1.0);
+	SPECULAR = 0.45;
 }
