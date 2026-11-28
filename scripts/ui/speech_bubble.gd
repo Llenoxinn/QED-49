@@ -18,9 +18,6 @@ func _draw() -> void:
 	sb.border_color = UWPalette.INK_PRIMARY
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(10)
-	sb.shadow_color = Color(0.06, 0.08, 0.12, 0.08)
-	sb.shadow_size = 8
-	sb.shadow_offset = Vector2(0, 3)
 	draw_style_box(sb, box_rect)
 
 	# Crisp speech pointer on lower-left pointing toward Contestant glyph

@@ -63,7 +63,12 @@ Every element in the UI prototype maps directly to native Godot 4.6 nodes with z
 2. **Broadcast Technical Header (`BroadcastHUD.tscn` — `CanvasLayer`):**
    - **Dashed Technical Callouts:** Custom `Control._draw()` helper `draw_dashed_rect(rect, Color("#525866"), 1.5, 5.0)` — 8 lines of GDScript in Godot 4.6 (`draw_dashed_line` is built right into `CanvasItem` in Godot 4!).
    - **Contestant Speech Bubble:** `PanelContainer` (`StyleBoxFlat` white fill, `2px` `#111318` border, `8px` corner radius) + 3-vertex `Polygon2D` speech pointer + `HBoxContainer` of vector arrow `TextureRect`s (`↓ → ←`).
-   - **Center `출발 / ROLL` Pedestal:** Crisp square `Button` centered above Row `A`, pulsing `LEGAL_MINT` border when `path_queue.size() == required_steps`.
+   - **Center `출발 / ROLL` Pedestal:** Square `Button` centered above Row `A`; fills `LEGAL_MINT` with ink text (white on mint fails 4.5:1) when `path_queue.size() == required_steps`. The `[N]칸 이동` callout beside it carries the turn clock (`24px` mono) and a progress bar; the clock turns `FLEET_CRIMSON` in the last 5 s.
+   - **Side columns (nothing ever covers the board):** the board fills the centre, so all other HUD lives on the empty floor in two `380px` columns, `40px` from the edges. Left: RED team panel, phase card. Right: BLUE team panel, controls card.
+     - *Team panel:* team name (`24px`), active turn shown by a `4px` team-colour border **plus** a filled `TO MOVE` tag (never colour alone), score figure (`44px` mono, typographic minus) over a 5-segment `+5` track, round-win pips (first to 3), and the perk slots as keys.
+     - *Phase card:* overline (round · phase), title, body, then the last-event status line and the phase's actions. The primary action is the one `LEGAL_MINT` key.
+     - *Controls card:* cube keys `I II III` (selected = team fill), Undo, Faces, Mode; every key states its shortcut (`1–3`, `WASD / Arrows`, `BKSP`, `TAB`, `SPACE / ENTER`).
+   - **One surface language:** paper (`PAPER_WHITE`) cards with a square `2px` `INK_PRIMARY` border; elevation by border only (no shadows, no glow, no radius). Type scale at 1080p: `14` overline (mono caps), `18` body/keys, `24` titles, `44` score. Keys are `40px` tall with hover, pressed and disabled states. Only palette tokens; no stock UI-kit greys.
 3. **Interactive 2D↔3D Net Fold Lab (`MemorizeLab3D.tscn`):**
    - Uses a dedicated `SubViewportContainer` (`512×420`) containing 6 `Node3D` hinge joints (`BottomFace` root $\to$ `NorthHinge`, `SouthHinge`, `WestHinge`, `EastHinge` $\to$ `TopHinge`). Dragging an `HSlider` (`0.0` to `1.0`) sets `hinge.rotation = lerp(0.0, PI / 2.0, value)` — exact real-time 3D folding in **12 lines of GDScript**!
 
