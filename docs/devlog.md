@@ -4,6 +4,21 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-28 (Session 6) — Rugged Lit Material Pass
+- **Model:** Claude Opus 5.5
+- **Done:**
+  - Diagnosed the "AI-slop" look: every 3D material was `unshaded`, so the sun and its shadows did nothing and the board read as flat clip-art on boxes.
+  - Switched `obsidian_slab`, `studio_cube_face`, `studio_concrete` to lit materials with wear: honed basalt (edge grime, chipped arrises, scuffs), chipped enamel cubes exposing dark steel, stained poured concrete. New `worn_decal.gdshader` scuffs the RPS glyphs (alpha never below ~45%).
+  - Real `DirectionalLight3D` shadows replace the per-slab fake drop-shadow quads; sun moved to a low front-left key `(-40, -50, 0)`; Filmic tonemap; baked per-face light multipliers removed. Cube wear seeded per face so it never swims during a roll.
+  - W5 review (Haiku): fixed DESIGN.md drift, highlight emission, gold diamond going bronze, pore aliasing, unused `wear` uniform. Rejected: removing cube contact-AO (it grounds the cube where its real shadow is hidden), chip "ring" wording, unset-texture and negative-seed nits.
+  - Verified: renders at 1920x1080 in memorize and path phases (legal/path/charged slabs still read), `105 passed, 0 failed`.
+- **Stopped at:** Render pass done; Web export not re-checked (shadows + Filmic on WebGL2 unverified).
+- **Open decisions:**
+  1. Owner "go M3" (unchanged).
+- **Next step:** Owner playtest of the new look; on "go M3", build the Net Fold Lab + Challenge Keypad.
+
+---
+
 ## 2026-11-27 (Session 5) — Studio Concrete, Anodized Obsidian & Lacquered Cube Render Polish
 - **Model:** Gemini 4 Carbon (High)
 - **Done:**
