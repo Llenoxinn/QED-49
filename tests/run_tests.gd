@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_test_path_validator()
 	_test_match_state_and_perks()
 	_test_m2_arena_scene_wiring()
+	_test_i18n()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -260,3 +261,66 @@ func _test_m2_arena_scene_wiring() -> void:
 	_expect(match_node.match_state.queued_dirs.is_empty(), "Undo clears queued step cleanly")
 
 	match_node.free()
+
+
+# Every UI string exists in en/ko/ja with the same placeholders, and the bundled fonts
+# (with their Japanese fallbacks) can draw every character of it.
+func _test_i18n() -> void:
+	var f := FileAccess.open("res://assets/i18n/strings.csv", FileAccess.READ)
+	_expect(f != null, "assets/i18n/strings.csv opens")
+	if f == null:
+		return
+	var header := f.get_csv_line()
+	_expect(header == PackedStringArray(["keys", "en", "ko", "ja"]), "strings.csv header is keys,en,ko,ja")
+	var fonts: Array[Font] = [UWPalette.font_print(), UWPalette.font_print_bold(), UWPalette.font_hand()]
+	var keys := {}
+	var rows := 0
+	while not f.eof_reached():
+		var row := f.get_csv_line()
+		if row.size() == 1 and row[0] == "":
+			continue # trailing newline
+		_expect(row.size() == 4 and row[0] != "", "strings.csv row has key + 3 languages: %s" % [row])
+		if row.size() != 4:
+			continue
+		keys[row[0]] = true
+		rows += 1
+		for col in range(1, 4):
+			var text: String = row[col]
+			_expect(text != "", "'%s' has %s text" % [row[0], header[col]])
+			_expect(
+				text.count("%d") == row[0].count("%d") and text.count("%s") == row[0].count("%s"),
+				"'%s' keeps its placeholders in %s" % [row[0], header[col]]
+			)
+			for font in fonts:
+				var missing := ""
+				for ch in text:
+					if ch != " " and not _font_draws(font, ch.unicode_at(0)):
+						missing += ch
+				_expect(missing == "", "%s font draws '%s' (%s); missing: %s" % [font.get_font_name(), row[0], header[col], missing])
+	_expect(rows >= 50, "strings.csv has the full string table (%d rows)" % rows)
+
+	# Every literal tr("...") key in the scripts must exist, or that text silently stays English.
+	var re := RegEx.create_from_string(r'\btr\("((?:[^"\\]|\\.)*)"\)')
+	for path in ["res://scripts/ui/broadcast_hud.gd", "res://scripts/arena/arena_match.gd"]:
+		for m in re.search_all(FileAccess.get_file_as_string(path)):
+			var key := m.get_string(1)
+			_expect(keys.has(key), "tr key in %s exists in strings.csv: %s" % [path.get_file(), key])
+	# Symbols the HUD writes outside the table (pivot arrows, Q.E.D. tombstone, 출발 hint).
+	for font in fonts:
+		for ch in "↑↓←→■°":
+			_expect(_font_draws(font, ch.unicode_at(0)), "%s font draws %s" % [font.get_font_name(), ch])
+
+	for loc in ["ko", "ja"]:
+		TranslationServer.set_locale(loc)
+		_expect(tr("Memorize your fleet.") != "Memorize your fleet.", "%s translation is loaded" % loc)
+	TranslationServer.set_locale("en")
+	_expect(tr("Memorize your fleet.") == "Memorize your fleet.", "en returns the source text")
+
+
+func _font_draws(font: Font, code: int) -> bool:
+	if font.has_char(code):
+		return true
+	for fb in font.fallbacks:
+		if fb.has_char(code):
+			return true
+	return false

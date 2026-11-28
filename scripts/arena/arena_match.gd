@@ -12,7 +12,13 @@ var hud: BroadcastHUD
 var _is_animating: bool = false
 var _phase_timer: float = 90.0
 var _peek_timer: float = 0.0
-var _status_message: String = "Inspect your fleet's 3D RPS cubes, then lock in to begin Round 1."
+# The status line is stored untranslated (key + args) so a language switch re-renders it.
+var _status_key: String = ""
+var _status_args: Array = []
+
+const SETTINGS_PATH := "user://settings.cfg"
+const LOCALES: Array[String] = ["en", "ko", "ja"]
+const NUMERALS: Array[String] = ["I", "II", "III"]
 
 
 func _ready() -> void:
@@ -24,6 +30,7 @@ func _ready() -> void:
 	hud.name = "BroadcastHUD"
 	add_child(hud)
 
+	_apply_saved_locale()
 	_wire_signals()
 	start_new_match(initial_seed)
 
@@ -39,7 +46,7 @@ func _sync_full_round_view() -> void:
 	_phase_timer = float(cfg["mem"])
 	var show_all_memorize := (match_state.phase == MatchState.Phase.MEMORIZE) or practice_show_faces
 	arena_3d.rebuild_from_match(match_state, show_all_memorize, show_all_memorize)
-	_status_message = "Memorize Phase: study the 3D cube faces, then press SPACE to lock in."
+	_set_status("Memorize phase: study the cube faces, then press Space to lock in.")
 	_refresh_ui()
 
 
@@ -60,6 +67,7 @@ func _wire_signals() -> void:
 	hud.challenge_test_resolved.connect(_on_challenge_resolved)
 	hud.next_round_requested.connect(_on_next_round)
 	hud.restart_match_requested.connect(func() -> void: start_new_match(0))
+	hud.language_requested.connect(_on_language_requested)
 
 
 func _process(delta: float) -> void:
@@ -77,13 +85,13 @@ func _process(delta: float) -> void:
 		if _phase_timer <= 0.0:
 			_on_lock_in_memorize()
 		else:
-			hud.refresh_all(match_state, practice_show_faces, vs_quick_bot, _phase_timer, _status_message, _is_animating)
+			hud.refresh_all(match_state, practice_show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating)
 	elif match_state.phase == MatchState.Phase.SELECT_AND_PATH:
 		_phase_timer -= delta
 		if _phase_timer <= 0.0:
 			_auto_play_timeout_move()
 		else:
-			hud.refresh_all(match_state, practice_show_faces, vs_quick_bot, _phase_timer, _status_message, _is_animating)
+			hud.refresh_all(match_state, practice_show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -92,6 +100,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 	if event.keycode == KEY_TAB:
 		_on_toggle_practice_faces()
+		return
+
+	if event.keycode == KEY_L:
+		_on_language_requested()
 		return
 
 	if match_state.phase == MatchState.Phase.MEMORIZE and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
@@ -134,7 +146,7 @@ func _on_lock_in_memorize() -> void:
 		return
 	match_state.finish_memorize()
 	_phase_timer = match_state.current_turn_seconds
-	_status_message = "Queue %d steps with WASD or the arrow keys, or click a dashed chalk square." % match_state.required_steps
+	_set_status("Queue %d steps with WASD or the arrow keys, or click a dashed chalk square.", [match_state.required_steps])
 	_refresh_ui()
 	_maybe_trigger_bot_turn()
 
@@ -199,7 +211,7 @@ func _on_perk_requested(perk: int) -> void:
 		if match_state.use_pre_move_perk(perk):
 			if perk == PerkSystem.Perk.PEEK:
 				_peek_timer = 4.0
-			_status_message = "Activated [%s] %s!" % [PerkSystem.code(perk), PerkSystem.display_name(perk)]
+			_set_status("Perk used: %s.", [PerkSystem.display_name(perk)])
 			_refresh_ui()
 	elif match_state.phase == MatchState.Phase.REACTION_WINDOW and perk == PerkSystem.Perk.SHIELD:
 		if match_state.use_reaction_perk(PerkSystem.Perk.SHIELD):
@@ -268,19 +280,18 @@ func _on_turn_scored(
 	delta: int,
 	_new_score: int
 ) -> void:
-	var prefix := "R" if player_idx == 0 else "B"
-	var tag := "DRAW (0)"
+	var tag := "Draw (0)"
 	if delta > 0:
-		tag = "WIN (+1)"
+		tag = "Win (+1)"
 	elif delta < 0:
-		tag = "LOSE (-1)"
-	_status_message = "%s%d Bottom [%s] vs Slab [%s] -> %s" % [
-		prefix,
-		die_idx + 1,
+		tag = "Lose (-1)"
+	_set_status("%s %s: bottom %s against slab %s. %s", [
+		"Red" if player_idx == 0 else "Blue",
+		NUMERALS[die_idx],
 		DiceState.symbol_name(bottom_sym),
 		DiceState.symbol_name(tile_sym),
 		tag,
-	]
+	])
 	arena_3d.flash_landing_slab(match_state.pending_landing_pos, delta)
 
 
@@ -370,4 +381,41 @@ func _pick_greedy_move(player_idx: int) -> Dictionary:
 func _refresh_ui() -> void:
 	var show_faces := (match_state.phase == MatchState.Phase.MEMORIZE) or practice_show_faces
 	arena_3d.refresh_board_overlays(match_state, show_faces, show_faces)
-	hud.refresh_all(match_state, show_faces, vs_quick_bot, _phase_timer, _status_message, _is_animating)
+	hud.refresh_all(match_state, show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating)
+
+
+func _set_status(key: String, args: Array = []) -> void:
+	_status_key = key
+	_status_args = args
+
+
+## Translated at display time; string args are keys too (team, symbol, perk names).
+func _status_text() -> String:
+	if _status_key == "":
+		return ""
+	if _status_args.is_empty():
+		return tr(_status_key)
+	var shown: Array = _status_args.map(func(a: Variant) -> Variant: return tr(a) if a is String else a)
+	return tr(_status_key) % shown
+
+
+## First launch follows the OS language (if supported); afterwards the saved choice wins.
+func _apply_saved_locale() -> void:
+	var cfg := ConfigFile.new()
+	var loc := OS.get_locale_language()
+	if cfg.load(SETTINGS_PATH) == OK:
+		loc = str(cfg.get_value("ui", "locale", loc))
+	TranslationServer.set_locale(loc if LOCALES.has(loc) else "en")
+
+
+func _on_language_requested() -> void:
+	var cur := TranslationServer.get_locale().substr(0, 2)
+	var next := LOCALES[(LOCALES.find(cur) + 1) % LOCALES.size()]
+	TranslationServer.set_locale(next)
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH) # missing on first save is fine
+	cfg.set_value("ui", "locale", next)
+	var err := cfg.save(SETTINGS_PATH)
+	if err != OK:
+		push_warning("Could not save language setting (%s)" % error_string(err))
+	_refresh_ui()

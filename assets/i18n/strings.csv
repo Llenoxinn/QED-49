@@ -1,0 +1,62 @@
+keys,en,ko,ja
+Name,Name,이름,名前
+Score,Score,점수,得点
+Rounds,Rounds,라운드,ラウンド
+Perks,Perks,특전,パーク
+To move,To move,차례,手番
+of %d,of %d,목표 %d,目標 %d
+first to %d,first to %d,%d선승,%d勝先取
+Cube,Cube,큐브,キューブ
+Path,Path,경로,経路
+Undo step (Backspace),Undo step (Backspace),한 칸 취소 (Backspace),1マス戻す (Backspace)
+Steps: W A S D or arrow keys,Steps: W A S D or arrow keys,이동: W A S D 또는 방향키,移動: W A S D または矢印キー
+Faces: hidden (Tab),Faces: hidden (Tab),면: 숨김 (Tab),面: 非表示 (Tab)
+Faces: shown (Tab),Faces: shown (Tab),면: 표시 (Tab),面: 表示 (Tab)
+Opponent: bot,Opponent: bot,상대: 봇,対戦相手: ボット
+Opponent: local player,Opponent: local player,상대: 같은 기기 플레이어,対戦相手: ローカルプレイヤー
+Language: %s (L),Language: %s (L),언어: %s (L),言語: %s (L)
+Roll (Enter),Roll (Enter),굴리기 (Enter),転がす (Enter)
+Red,Red,빨강,赤
+Blue,Blue,파랑,青
+Bot,Bot,봇,ボット
+"Round %d of %d, %s","Round %d of %d, %s","제%d라운드 (총 %d), %s","第%dラウンド (全%d), %s"
+Memorize your fleet.,Memorize your fleet.,함대를 외우세요.,艦隊を覚えよう。
+Study every cube face now. They are hidden once you lock in.,Study every cube face now. They are hidden once you lock in.,지금 모든 큐브 면을 살펴보세요. 확정하면 면이 가려집니다.,今のうちに全キューブの面を確認しよう。確定すると面は隠れます。
+Lock in (Space),Lock in (Space),확정 (Space),確定 (Space)
+%s to move.,%s to move.,%s 차례.,%sの番。
+"Queue exactly %d steps, then press 출발.","Queue exactly %d steps, then press 출발.",정확히 %d칸을 입력한 뒤 출발을 누르세요.,ちょうど%dマス入力して、출발を押そう。
+Challenge cell.,Challenge cell.,도전 칸.,チャレンジマス。
+"The 15-second maths keypad isn't built yet. Until it is, choose the outcome:","The 15-second maths keypad isn't built yet. Until it is, choose the outcome:",15초 수학 키패드는 아직 없습니다. 그때까지는 결과를 고르세요:,15秒の数学キーパッドは未実装です。それまでは結果を選んでください:
+Solved: gain a perk,Solved: gain a perk,정답: 특전 획득,正解: パーク獲得
+Missed: opponent gains it,Missed: opponent gains it,오답: 상대가 획득,不正解: 相手が獲得
+Landing reaction.,Landing reaction.,착지 반응.,着地リアクション。
+"Shield the result, or tip the cube 90° with Pivot, before the score locks.","Shield the result, or tip the cube 90° with Pivot, before the score locks.","점수가 확정되기 전에 실드로 결과를 막거나, 피벗으로 큐브를 90° 기울이세요.",スコア確定前に、シールドで結果を守るか、ピボットでキューブを90°倒そう。
+Use Shield,Use Shield,실드 사용,シールドを使う
+Pivot %s,Pivot %s,피벗 %s,ピボット %s
+Lock the score,Lock the score,점수 확정,スコア確定
+%s wins the round.,%s wins the round.,%s 라운드 승리.,%sがラウンドに勝利。
+"Rounds so far: Red %d, Blue %d.","Rounds so far: Red %d, Blue %d.","라운드 현황: 빨강 %d, 파랑 %d.",ここまでのラウンド: 赤 %d、青 %d。
+Next round (Enter),Next round (Enter),다음 라운드 (Enter),次のラウンド (Enter)
+%s wins the match.,%s wins the match.,%s 매치 승리.,%sがマッチに勝利。
+"Final rounds: Red %d, Blue %d.","Final rounds: Red %d, Blue %d.","최종 라운드: 빨강 %d, 파랑 %d.",最終ラウンド: 赤 %d、青 %d。
+New match,New match,새 매치,新しいマッチ
+Axiom I,Axiom I,공리 I,公理 I
+Blind Proof,Blind Proof,블라인드 증명,ブラインド証明
+Split Thesis,Split Thesis,분할 명제,分割命題
+Lemma IV,Lemma IV,보조정리 IV,補題 IV
+Q.E.D.,Q.E.D.,Q.E.D.,Q.E.D.
+Overclock,Overclock,오버클럭,オーバークロック
+Peek,Peek,엿보기,のぞき見
+Freeze,Freeze,동결,フリーズ
+Pivot,Pivot,피벗,ピボット
+Shield,Shield,실드,シールド
+"Memorize phase: study the cube faces, then press Space to lock in.","Memorize phase: study the cube faces, then press Space to lock in.",기억 단계: 큐브 면을 살펴본 뒤 Space로 확정하세요.,記憶フェーズ: キューブの面を確認して、Spaceで確定しよう。
+"Queue %d steps with WASD or the arrow keys, or click a dashed chalk square.","Queue %d steps with WASD or the arrow keys, or click a dashed chalk square.","WASD나 방향키로 %d칸을 입력하거나, 점선 분필 칸을 클릭하세요.",WASDか矢印キーで%dマス入力するか、点線のチョークのマスをクリック。
+Perk used: %s.,Perk used: %s.,특전 사용: %s.,パーク使用: %s。
+%s %s: bottom %s against slab %s. %s,%s %s: bottom %s against slab %s. %s,%s %s: 바닥 %s 대 칸 %s. %s,%s %s: 底面 %s 対 マス %s。%s
+Win (+1),Win (+1),승 (+1),勝ち (+1)
+Draw (0),Draw (0),무승부 (0),引き分け (0)
+Lose (-1),Lose (-1),패 (-1),負け (-1)
+Rock,Rock,바위,グー
+Paper,Paper,보,パー
+Scissors,Scissors,가위,チョキ

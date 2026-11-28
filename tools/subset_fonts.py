@@ -26,6 +26,10 @@ FONTS = {
     "NanumMyeongjo-Regular.ttf": ("QED Myeongjo", "Regular", "QEDMyeongjo-Regular.ttf"),
     "NanumMyeongjo-Bold.ttf": ("QED Myeongjo", "Bold", "QEDMyeongjo-Bold.ttf"),
     "Gaegu-Bold.ttf": ("QED Hand", "Bold", "QEDHand-Bold.ttf"),
+    # Japanese fallbacks: kana and kanji the Korean faces lack (UWPalette wires them as fallbacks).
+    "ZenOldMincho-Regular.ttf": ("QED Mincho JP", "Regular", "QEDMinchoJP-Regular.ttf"),
+    "ZenOldMincho-Bold.ttf": ("QED Mincho JP", "Bold", "QEDMinchoJP-Bold.ttf"),
+    "Yomogi-Regular.ttf": ("QED Hand JP", "Regular", "QEDHandJP-Regular.ttf"),
 }
 
 # Text the game can show: source strings plus translation tables.

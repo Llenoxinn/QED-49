@@ -14,6 +14,7 @@ signal skip_reaction_requested()
 signal challenge_test_resolved(correct: bool)
 signal next_round_requested()
 signal restart_match_requested()
+signal language_requested()
 
 # The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
 # handwriting for what the players and the grader write on it.
@@ -25,7 +26,8 @@ const T_FIG := 52
 const EDGE := 40
 const COL_W := 380
 const NUMERALS := ["I", "II", "III"]
-const TEAM_NAMES := ["Red", "Blue"]
+const TEAM_NAMES := ["Red", "Blue"] # translation keys; shown through tr()
+const LANGUAGE_NAMES := {"en": "English", "ko": "한국어", "ja": "日本語"} # endonyms, never translated
 
 
 ## Tally: four pen strokes and a fifth across, over faint pencil guides for the five to win.
@@ -127,6 +129,8 @@ var _name_lbls: Array[Label] = []
 var _turn_lbls: Array[Label] = []
 var _score_lbls: Array[Label] = []
 var _tallies: Array[Tally] = []
+var _target_lbls: Array[Label] = []
+var _first_to_lbls: Array[Label] = []
 var _round_boxes: Array = [] # per team: Array[TickBox]
 var _perk_btns: Array = [] # per team: Array[Button]
 var _shown_perks: Array = [[], []] # perk ids behind each team's slot buttons
@@ -143,6 +147,7 @@ var _die_btns: Array[Button] = []
 var _undo_btn: Button
 var _faces_btn: Button
 var _bot_btn: Button
+var _lang_btn: Button
 
 
 func _ready() -> void:
@@ -415,7 +420,7 @@ func _build_team_panel(p: int) -> PanelContainer:
 	var tally := Tally.new()
 	tally.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	score_row.add_child(tally)
-	var target := _label("of %d" % MatchState.TARGET_SCORE, _font_print, T_BODY, UWPalette.INK_TECHNICAL)
+	var target := _label("", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 	target.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score_row.add_child(target)
 
@@ -428,7 +433,7 @@ func _build_team_panel(p: int) -> PanelContainer:
 		box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rounds_row.add_child(box)
 		boxes.append(box)
-	var r_hint := _label("first to %d" % MatchState.TARGET_ROUND_WINS, _font_print, T_BODY, UWPalette.INK_TECHNICAL)
+	var r_hint := _label("", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 	r_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	rounds_row.add_child(r_hint)
 
@@ -450,6 +455,8 @@ func _build_team_panel(p: int) -> PanelContainer:
 	_turn_lbls.append(turn)
 	_score_lbls.append(score)
 	_tallies.append(tally)
+	_target_lbls.append(target)
+	_first_to_lbls.append(r_hint)
 	_round_boxes.append(boxes)
 	_perk_btns.append(pbs)
 	return panel
@@ -511,6 +518,9 @@ func _build_controls() -> PanelContainer:
 	_bot_btn = _key("Opponent: bot")
 	_bot_btn.pressed.connect(func() -> void: toggle_bot_mode_requested.emit())
 	v.add_child(_bot_btn)
+	_lang_btn = _key("")
+	_lang_btn.pressed.connect(func() -> void: language_requested.emit())
+	v.add_child(_lang_btn)
 	return card
 
 
@@ -534,7 +544,7 @@ func refresh_all(
 	var team_col := _team_col(p)
 	var in_path := match_state.phase == MatchState.Phase.SELECT_AND_PATH
 
-	_unit_tag_lbl.text = "%s %s" % [TEAM_NAMES[p], NUMERALS[match_state.selected_die_idx]]
+	_unit_tag_lbl.text = "%s %s" % [tr(TEAM_NAMES[p]), NUMERALS[match_state.selected_die_idx]]
 	_unit_tag_lbl.add_theme_color_override("font_color", team_col)
 	_step_num_lbl.text = "[%d]" % match_state.required_steps
 	_refresh_timer(match_state.phase, time_left)
@@ -549,7 +559,7 @@ func refresh_all(
 	if ready_to_roll:
 		_paint_key(_roll_btn, UWPalette.INK_PRIMARY, UWPalette.PAPER_WHITE) # inked stamp
 		_chulbal_rect.modulate = UWPalette.PAPER_WHITE
-		_roll_sub_lbl.text = "Go (Enter)"
+		_roll_sub_lbl.text = tr("Roll (Enter)")
 		_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.PAPER_WHITE)
 	else:
 		_paint_key(_roll_btn, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
@@ -572,8 +582,10 @@ func refresh_all(
 			_paint_key(btn, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
 	_undo_btn.disabled = not human_turn or match_state.queued_dirs.is_empty()
 
-	_faces_btn.text = "Faces: shown (Tab)" if practice_faces else "Faces: hidden (Tab)"
-	_bot_btn.text = "Opponent: bot" if vs_bot else "Opponent: local player"
+	_faces_btn.text = tr("Faces: shown (Tab)" if practice_faces else "Faces: hidden (Tab)")
+	_bot_btn.text = tr("Opponent: bot" if vs_bot else "Opponent: local player")
+	var locale := TranslationServer.get_locale().substr(0, 2)
+	_lang_btn.text = tr("Language: %s (L)") % LANGUAGE_NAMES.get(locale, "English")
 
 	_refresh_question_card(match_state, vs_bot, status_msg, is_animating)
 
@@ -598,7 +610,9 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 		# Active sheet: its top rule is inked in the team colour, plus the stamp.
 		panel.add_theme_stylebox_override("panel", _sheet_box(col if active else UWPalette.INK_PRIMARY, 6 if active else 4))
 	_turn_lbls[t].modulate.a = 1.0 if active else 0.0
-	_name_lbls[t].text = "Bot" if vs_bot and t == 1 else TEAM_NAMES[t]
+	_name_lbls[t].text = tr("Bot" if vs_bot and t == 1 else TEAM_NAMES[t])
+	_target_lbls[t].text = tr("of %d") % MatchState.TARGET_SCORE
+	_first_to_lbls[t].text = tr("first to %d") % MatchState.TARGET_ROUND_WINS
 
 	var score: int = ms.scores[t]
 	_score_lbls[t].text = "%+d" % score
@@ -615,7 +629,7 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 		var pb := pbs[s]
 		if s < held.size():
 			var pk: int = held[s]
-			pb.text = PerkSystem.display_name(pk)
+			pb.text = tr(PerkSystem.display_name(pk))
 			pb.disabled = not (
 				can_act
 				and (
@@ -678,52 +692,52 @@ func _refresh_question_card(ms: MatchState, vs_bot: bool, status_msg: String, is
 	var bot_turn := vs_bot and p == 1 # the bot resolves its own challenge/reaction in arena_match
 	var actions: Array = [] # each: [label, Callable, is_primary]
 	var cfg := ms.get_round_config()
-	_phase_over.text = "Round %d of %d, %s" % [ms.round_number, MatchState.MAX_ROUNDS, str(cfg["name"])]
+	_phase_over.text = tr("Round %d of %d, %s") % [ms.round_number, MatchState.MAX_ROUNDS, tr(str(cfg["name"]))]
 
 	match ms.phase:
 		MatchState.Phase.MEMORIZE:
-			_phase_title.text = "Memorize your fleet."
-			_phase_body.text = "Study every cube face now. They are hidden once you lock in."
-			actions.append(["Lock in (Space)", func() -> void: lock_in_memorize_requested.emit(), true])
+			_phase_title.text = tr("Memorize your fleet.")
+			_phase_body.text = tr("Study every cube face now. They are hidden once you lock in.")
+			actions.append([tr("Lock in (Space)"), func() -> void: lock_in_memorize_requested.emit(), true])
 		MatchState.Phase.SELECT_AND_PATH:
 			var who: String = "Bot" if bot_turn else TEAM_NAMES[p]
-			_phase_title.text = "%s to move." % who
+			_phase_title.text = tr("%s to move.") % tr(who)
 			# The match loop's live hint ("Queue 4 steps…", last result) is the most specific copy here.
-			_phase_body.text = status_msg if status_msg != "" else "Queue exactly %d steps, then press 출발." % ms.required_steps
+			_phase_body.text = status_msg if status_msg != "" else tr("Queue exactly %d steps, then press 출발.") % ms.required_steps
 		MatchState.Phase.CHALLENGE_LOCKDOWN:
-			_phase_title.text = "Challenge cell."
-			_phase_body.text = "The 15-second maths keypad isn't built yet. Until it is, choose the outcome:"
+			_phase_title.text = tr("Challenge cell.")
+			_phase_body.text = tr("The 15-second maths keypad isn't built yet. Until it is, choose the outcome:")
 			if not bot_turn:
-				actions.append(["Solved: gain a perk", func() -> void: challenge_test_resolved.emit(true), true])
-				actions.append(["Missed: opponent gains it", func() -> void: challenge_test_resolved.emit(false), false])
+				actions.append([tr("Solved: gain a perk"), func() -> void: challenge_test_resolved.emit(true), true])
+				actions.append([tr("Missed: opponent gains it"), func() -> void: challenge_test_resolved.emit(false), false])
 		MatchState.Phase.REACTION_WINDOW:
-			_phase_title.text = "Landing reaction."
-			_phase_body.text = "Shield the result, or tip the cube 90° with Pivot, before the score locks."
+			_phase_title.text = tr("Landing reaction.")
+			_phase_body.text = tr("Shield the result, or tip the cube 90° with Pivot, before the score locks.")
 			if not bot_turn:
 				if held.has(PerkSystem.Perk.SHIELD):
-					actions.append(["Use Shield", func() -> void: perk_requested.emit(PerkSystem.Perk.SHIELD), false])
+					actions.append([tr("Use Shield"), func() -> void: perk_requested.emit(PerkSystem.Perk.SHIELD), false])
 				if held.has(PerkSystem.Perk.PIVOT):
-					for item in [["Pivot ↑", DiceState.DIR_NORTH], ["Pivot ↓", DiceState.DIR_SOUTH],
-							["Pivot ←", DiceState.DIR_WEST], ["Pivot →", DiceState.DIR_EAST]]:
+					for item in [["↑", DiceState.DIR_NORTH], ["↓", DiceState.DIR_SOUTH],
+							["←", DiceState.DIR_WEST], ["→", DiceState.DIR_EAST]]:
 						var d_vec: Vector2i = item[1]
-						actions.append([item[0], func() -> void: pivot_dir_requested.emit(d_vec), false])
-				actions.append(["Lock the score", func() -> void: skip_reaction_requested.emit(), true])
+						actions.append([tr("Pivot %s") % item[0], func() -> void: pivot_dir_requested.emit(d_vec), false])
+				actions.append([tr("Lock the score"), func() -> void: skip_reaction_requested.emit(), true])
 		MatchState.Phase.ROUND_OVER:
-			_phase_title.text = "%s wins the round." % TEAM_NAMES[ms.last_round_winner]
-			_phase_body.text = "Rounds so far: Red %d, Blue %d." % [ms.round_wins[0], ms.round_wins[1]]
-			actions.append(["Next round (Enter)", func() -> void: next_round_requested.emit(), true])
+			_phase_title.text = tr("%s wins the round.") % tr(TEAM_NAMES[ms.last_round_winner])
+			_phase_body.text = tr("Rounds so far: Red %d, Blue %d.") % [ms.round_wins[0], ms.round_wins[1]]
+			actions.append([tr("Next round (Enter)"), func() -> void: next_round_requested.emit(), true])
 		MatchState.Phase.MATCH_OVER:
 			_phase_over.text = "Q.E.D. ■"
-			_phase_title.text = "%s wins the match." % TEAM_NAMES[ms.match_winner]
-			_phase_body.text = "Final rounds: Red %d, Blue %d." % [ms.round_wins[0], ms.round_wins[1]]
-			actions.append(["New match", func() -> void: restart_match_requested.emit(), true])
+			_phase_title.text = tr("%s wins the match.") % tr(TEAM_NAMES[ms.match_winner])
+			_phase_body.text = tr("Final rounds: Red %d, Blue %d.") % [ms.round_wins[0], ms.round_wins[1]]
+			actions.append([tr("New match"), func() -> void: restart_match_requested.emit(), true])
 
 	# Memorize and path phases already say what status_msg says; elsewhere it carries the last result.
 	_status_lbl.text = status_msg
 	_status_lbl.visible = status_msg != "" and ms.phase != MatchState.Phase.MEMORIZE and ms.phase != MatchState.Phase.SELECT_AND_PATH
 	_phase_rule.visible = _status_lbl.visible or (not actions.is_empty() and not is_animating)
 
-	var key := "%d|%s|%s|%s" % [ms.phase, str(held), str(is_animating), str(bot_turn)]
+	var key := "%d|%s|%s|%s|%s" % [ms.phase, str(held), str(is_animating), str(bot_turn), TranslationServer.get_locale()]
 	if key == _actions_key:
 		return
 	_actions_key = key

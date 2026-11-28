@@ -67,21 +67,29 @@ static func get_coarse_noise() -> ImageTexture:
 ## Printed exam type (명조 serif): questions, labels, keys.
 static func font_print() -> Font:
 	if _font_print == null:
-		_font_print = load("res://assets/fonts/QEDMyeongjo-Regular.ttf")
+		_font_print = _with_fallback("QEDMyeongjo-Regular.ttf", "QEDMinchoJP-Regular.ttf")
 	return _font_print
 
 
 static func font_print_bold() -> Font:
 	if _font_print_bold == null:
-		_font_print_bold = load("res://assets/fonts/QEDMyeongjo-Bold.ttf")
+		_font_print_bold = _with_fallback("QEDMyeongjo-Bold.ttf", "QEDMinchoJP-Bold.ttf")
 	return _font_print_bold
 
 
 ## Handwriting: what the players and the grader write (names, scores, margin notes).
 static func font_hand() -> Font:
 	if _font_hand == null:
-		_font_hand = load("res://assets/fonts/QEDHand-Bold.ttf")
+		_font_hand = _with_fallback("QEDHand-Bold.ttf", "QEDHandJP-Regular.ttf")
 	return _font_hand
+
+
+## Korean face first (it also carries Latin and the 출발 / 칸 이동 Hangul), Japanese face for kana and kanji.
+static func _with_fallback(primary: String, fallback: String) -> Font:
+	var font: FontFile = load("res://assets/fonts/" + primary)
+	var chain: Array[Font] = [load("res://assets/fonts/" + fallback)]
+	font.fallbacks = chain
+	return font
 
 
 static func team_ink(p: int) -> Color:
