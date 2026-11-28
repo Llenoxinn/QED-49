@@ -4,6 +4,24 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-28 (Session 6d) — English, Korean and Japanese
+- **Model:** Claude Opus 5.5
+- **Done:**
+  - Godot CSV translations: `assets/i18n/strings.csv` (`keys,en,ko,ja`, 61 strings, English source text as key; generated `*.translation` gitignored, rebuilt by `--import`). HUD formats through `tr()`; static labels auto-translate; the status line is stored as key + args (`_set_status`/`_status_text`) so switching re-renders it.
+  - Language switch: **L** or the controls-card key (labelled in each language's own name), saved to `user://settings.cfg`; first launch follows the OS language. Korean `출발`/`칸 이동` stays in every language.
+  - Japanese fallbacks: QED Mincho JP (Zen Old Mincho) and QED Hand JP (Yomogi), OFL, subset; six fonts total ≈ 600 KB.
+  - Tests: every row has 3 languages with matching `%d`/`%s`, all fonts (with fallbacks) draw every character, every literal `tr()` key exists in the CSV (verified it fails on a broken key). `1130 passed, 0 failed`.
+  - W5 review (Haiku): accepted bold-font + arrow-glyph coverage, missing-key check, strict CSV rows; rejected "Unknown" symbol fallback (unreachable), fresh-clone/null-font concerns (`--import` already required before tests).
+  - Verified KO and JA renders at 1920x1080 (no tofu).
+- **Stopped at:** Localization committed locally (not pushed).
+- **Open decisions:**
+  1. KO/JA copy needs a native-speaker review before release.
+  2. Push? (G5.)
+  3. Owner "go M3" (unchanged).
+- **Next step:** On "go M3", the Net Fold Lab + Challenge Keypad; add their strings to `strings.csv` and re-run `tools/subset_fonts.py`.
+
+---
+
 ## 2026-11-28 (Session 6c) — Art Direction: Q.E.D. Exam Paper
 - **Model:** Claude Opus 5.5
 - **Done:**
