@@ -4,6 +4,24 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-11-28 (Session 6c) — Art Direction: Q.E.D. Exam Paper
+- **Model:** Claude Opus 5.5
+- **Done:**
+  - Pushed `main` (`b472576..1393e23`) before starting, as asked.
+  - Owner picked the "Q.E.D. exam paper" direction over a night broadcast set and a modern tabletop. Slate board with worn white-chalk glyphs (`slate_slab`), graph-paper desk (`paper_desk`), plaster cubes with ink glyphs and graphite outlines (`plaster_cube_face`); paper and plaster shade with pencil cross-hatching through a custom `light()` (`pencil_hatch.gdshaderinc`, `PENCIL_GAIN` 0.25 calibrated on `gl_compatibility` + Linear tonemap: without it lit paper clipped to 255).
+  - Accessibility: each RPS face has its own pencil pattern (Rock stipple, Paper ruled, Scissors dashed cut line) besides the glyph; legal steps = dashed white chalk, path = solid team chalk + numbers, spent Challenge = dashed diamond. No meaning by red/green alone.
+  - HUD as an exam answer sheet: QED Myeongjo (Nanum Myeongjo subset) print + QED Hand (Gaegu subset) handwriting, pen tallies, tick boxes, rubber-stamp "To move", drawn ①② answer-choice marks, sentence-case copy with shortcuts in parentheses. Removed Archivo/JetBrains Mono.
+  - Added `tools/subset_fonts.py` (OFL sources not committed; subsets ~32–41 KB, renamed for the "Nanum" RFN).
+  - W5 review (Haiku): fixed spent-Challenge shape cue, 18px step-box numbers, PLAN/DESIGN drift, dead code; rejected "varyings can't go fragment→light" (renders compile clean), selected-key colour-only (fill/lightness differs too), emission-as-glow (0.25 legibility lift, no bloom).
+  - Verified: 1920x1080 renders (memorize + path), `105 passed, 0 failed`.
+- **Stopped at:** Art pass committed locally (not pushed). Gotcha: Godot 4.6 headless `--import` can segfault on the first reimport of a replaced .ttf, and the second run succeeds; a stale `.godot/` cache pointing at deleted fonts also crashed it (moved aside; regenerated).
+- **Open decisions:**
+  1. Push this art pass? (G5: only on request.)
+  2. Owner "go M3" (unchanged).
+- **Next step:** Queue item 2, English, Korean and Japanese localization (needs Japanese fallback fonts and a translation CSV; re-run the subsetter).
+
+---
+
 ## 2026-11-28 (Session 6b) — HUD Revamp: Side Columns
 - **Model:** Claude Opus 5.5
 - **Done:**
