@@ -134,7 +134,7 @@ func _on_lock_in_memorize() -> void:
 		return
 	match_state.finish_memorize()
 	_phase_timer = match_state.current_turn_seconds
-	_status_message = "Queue %d steps with WASD / Arrows or click glowing green slabs." % match_state.required_steps
+	_status_message = "Queue %d steps with WASD or the arrow keys, or click a dashed chalk square." % match_state.required_steps
 	_refresh_ui()
 	_maybe_trigger_bot_turn()
 

@@ -6,41 +6,42 @@ Visual authority and Godot 4.6 implementation mapping for **Q.E.D. 49**, anchore
 
 ## 1. Visual World & Physical Scene
 
-- **The Scene:** A brightly lit architectural concrete broadcast studio housing a sunken/pedestal **$7 \times 7$ matte-obsidian monolith stage**, shot from an elevated **3D perspective studio camera** (`fov = 34°`, pitched `-51.5°`). Above the monolith float schematic technical callouts — dashed drafting frames, a geometric contestant glyph with a crisp speech-bubble arrow sequence, and a stark `출발 / ROLL` origin block.
-- **What It Refuses:** Generic sci-fi dark-mode neon glow, glassmorphism cards, fantasy board-game wood/parchment, emoji icons (`✊✋✌️`), gradient headings, and flat 2D orthographic checkerboards.
+- **The idea:** *Q.E.D.* is "what was to be proven". The game is a timed exam you sit against an opponent: a **slate puzzle board on a graph-paper exam desk**, drawn and marked by hand. The *University War* RPS-rotation format survives in the rules, the `출발` pedestal and the speech-bubble step ribbon; the look comes from a Korean exam (수능) answer sheet and a classroom chalkboard.
+- **The scene:** pitched perspective `Camera3D` (`fov ≈ 34°`) over 49 **slate slabs** (`slate_slab.gdshader`: chalk dust, eraser wipes, worn edges) with RPS glyphs in **worn white chalk** (`worn_decal.gdshader`). The desk is **graph paper** (`paper_desk.gdshader`) whose major rules land on the slab gutters. Cubes are **plaster** with ink glyphs and a graphite body that reads as their outline (`plaster_cube_face.gdshader`).
+- **The memorable thing: shade is drawn, not darkened.** Paper and plaster use a custom `light()` (`pencil_hatch.gdshaderinc`): where the key light falls off or a shadow lands, pencil cross-hatching appears in layers (45°, then −45°, then horizontal). Slate stays physically shaded; only paper-like surfaces hatch. `PENCIL_GAIN` (0.25) is calibrated so lit paper renders at its albedo under `gl_compatibility` with a Linear tonemap.
+- **Board marks are chalk, one colour per meaning:** dashed **white** square = legal next step; solid square in the **mover's chalk** (red/blue) with chalked step numbers = queued path; **yellow** diamond = Challenge cell (dashed and faint when spent). Legal and path differ by shape (dashed vs solid, numbered), never by red/green alone.
+- **What it refuses:** generic dark-mode neon, glassmorphism, gradients, glow, candy-coloured plastic, emoji icons, fantasy wood/parchment, and template chrome (ALL-CAPS mono eyebrows, middle-dot meta strings, identical rounded cards).
 
 ---
 
-## 2. Color Tokens (Godot `Color` Constants)
+## 2. Color Tokens (`scripts/ui/uw_palette.gd`)
 
-| Token | Hex | Role in Godot 4.6 |
+| Token | Hex | Role |
 |---|---|---|
-| `STUDIO_PLASTER` | `#E6E8EC` | `WorldEnvironment` background / brushed concrete studio canvas (`#DCDFE5` subtle edge vignette) |
-| `INK_PRIMARY` | `#111318` | Contestant glyph, solid frame borders (`2px`), primary broadcast typography |
-| `INK_TECHNICAL` | `#525866` | Dashed schematic callout boxes (`1.5px` dashed), secondary labels, grid coordinates |
-| `SLAB_TOP` | `#151821` | `StandardMaterial3D` albedo for the 49 $7 \times 7$ tile top faces (roughness `0.88`) |
-| `SLAB_SIDE` | `#090B10` | Extruded 3D bevel/side wall of each tile slab (`height = 0.16` units) |
-| `SLAB_RIM` | `#2B3142` | Subtle top-edge bevel highlight separating black slabs |
-| `ICON_CHALK` | `#F8FAFC` | Crisp white custom SVG Rock / Paper / Scissors hand silhouettes on slabs |
-| `FACE_ROCK` | `#7CCF35` | *University War* vivid Lime cube face (Rock — Memorize & Reveal states) |
-| `FACE_PAPER` | `#F4B41A` | *University War* vivid Amber cube face (Paper — Memorize & Reveal states) |
-| `FACE_SCISSORS` | `#E53935` | *University War* vivid Coral-Red cube face (Scissors — Memorize & Reveal states) |
-| `FLEET_CRIMSON` | `#D91E41` | Player 1 (`R1–R3`) blind-mode trim, active step arrows (`↓ → ←`), path waypoints |
-| `FLEET_COBALT` | `#2563EB` | Player 2 / AI (`B1–B3`) blind-mode trim & score bar |
-| `CHALLENGE_GOLD` | `#D97706` / `#F59E0B` | `⋄` Challenge Cell diamond inlay & 15s Keypad Lockdown accent |
-| `LEGAL_MINT` | `#10B981` | Legal next-step adjacent slab highlight & `출발 / ROLL` ready state |
+| `DESK_PAPER` | `#E9ECE6` | Graph-paper desk, window clear colour (cool recycled grey-green, deliberately not cream) |
+| `GRAPH_RULE` | `#AFC0D3` | Graph-paper rules |
+| `PAPER_WHITE` | `#F5F6F2` | Answer-sheet HUD cards |
+| `INK_PRIMARY` | `#2E3237` | Graphite: text, rules, cube body/outline, cube glyph ink |
+| `INK_TECHNICAL` | `#5E636B` | Light graphite: form labels, secondary text (5.7:1 on `PAPER_WHITE`) |
+| `SLAB_TOP` / `SLAB_SIDE` | `#27332E` / `#1B2420` | Slate board |
+| `ICON_CHALK` | `#E6E9E1` | White chalk: RPS glyphs, legal-step squares |
+| `CHALLENGE_GOLD` | `#E8C95A` | Yellow chalk: Challenge cells only (spent cells: dashed and faint) |
+| `PLASTER` | `#EEEDE6` | Cube faces |
+| `PENCIL_ROCK` / `PENCIL_PAPER` / `PENCIL_SCISSORS` | `#4F6278` / `#6E95BC` / `#B8432F` | Pencil colour of each symbol's face pattern |
+| `FLEET_CRIMSON` / `FLEET_COBALT` | `#C8372A` / `#2849A0` | Team inks on paper (4.9:1 / 8:1 on `PAPER_WHITE`); blind cubes are scribbled in these |
+| `FLEET_*_CHALK` | `#EE8A78` / `#93B3EC` | Team chalk on slate: queued path, step numbers, selection brackets |
 
 ---
 
 ## 3. Typography & Iconography
 
-- **Display / Broadcast UI Face:** Clean geometric grotesk + Korean-compatible studio sans (e.g., **Pretendard** or **Noto Sans KR** / **Space-free geometric sans** — SIL OFL, bundled in `res://assets/fonts/`). Tight `-0.02em` headline tracking, bold `700–800` weights for `[3] STEPS` and `출발 / ROLL`.
-- **Tabular Math & Timers:** Monospace (`JetBrains Mono` — SIL OFL) strictly for `15.00s` countdowns, coordinates (`A1–G7`), scores, and `a ⋄ b` algebraic expressions (`tabular-nums`).
-- **Custom Vector Hand Icons (Zero Emoji Rule):**
-  Authored as crisp single-weight geometric SVGs (`res://assets/icons/rps_rock.svg`, `rps_paper.svg`, `rps_scissors.svg`) matching the broadcast tiles:
-  1. **Rock:** Compact vertical clenched fist silhouette with thumb tucked cleanly across curled fingers.
-  2. **Paper:** Symmetrical open palm with 5 distinct splayed fingers.
-  3. **Scissors:** Upright V-sign silhouette with two extended fingers and folded ring/pinky contour.
+- **Printed type: QED Myeongjo** (Regular, Bold): a subset of Nanum Myeongjo, the 명조 serif of Korean exam papers. Questions, form labels, keys, the clock. The source font covers Hangul; the subset only holds what the strings use, so re-run the subsetter when strings change.
+- **Handwriting: QED Hand** (Bold): a subset of Gaegu. Everything a player or the grader *writes*: team names, scores, the "To move" stamp, the grader's margin note, chalked step numbers on the board.
+- **Scale at 1080p:** 18 body/keys/labels, 26 titles, 34 handwritten names, 52 handwritten score. Nothing gameplay-relevant below 18 px.
+- **Copy:** sentence case; shortcuts in parentheses (`Lock in (Space)`); no ALL-CAPS labels, no `A · B` strings.
+- **RPS faces never rely on colour:** each symbol has a glyph **and** its own pencil pattern: **Rock** = stone stipple (as on a geology map), **Paper** = ruled lines, **Scissors** = dashed "cut here" border. The glyph sits on a clean plaster disc. Blind faces are a dense ballpoint scribble in the team ink.
+- **Icons:** hand-authored SVGs (`rps_*.svg`, `arrow_right.svg`, `contestant_bust.svg`, Hangul `ko_*.svg`), tinted per use. No emoji glyphs (`AGENTS.md` P7).
+- **Fonts are subset** by `tools/subset_fonts.py` from the OFL sources to the characters in the game's strings (≈ 30–40 KB each) and renamed, because the OFL reserves the name "Nanum" for unmodified fonts. Re-run it after adding UI strings or translations. Neither font has `①②③` or `∎`: answer-choice marks are drawn (`ChoiceMark`) and the end-of-match tombstone is `■`.
 
 ---
 
@@ -61,14 +62,13 @@ Every element in the UI prototype maps directly to native Godot 4.6 nodes with z
      # (Tween.TRANS_CUBIC, Tween.EASE_IN_OUT), then snap & reset basis from DiceState.
      ```
 2. **Broadcast Technical Header (`BroadcastHUD.tscn` — `CanvasLayer`):**
-   - **Dashed Technical Callouts:** Custom `Control._draw()` helper `draw_dashed_rect(rect, Color("#525866"), 1.5, 5.0)` — 8 lines of GDScript in Godot 4.6 (`draw_dashed_line` is built right into `CanvasItem` in Godot 4!).
-   - **Contestant Speech Bubble:** `PanelContainer` (`StyleBoxFlat` white fill, `2px` `#111318` border, `8px` corner radius) + 3-vertex `Polygon2D` speech pointer + `HBoxContainer` of vector arrow `TextureRect`s (`↓ → ←`).
-   - **Center `출발 / ROLL` Pedestal:** Square `Button` centered above Row `A`; fills `LEGAL_MINT` with ink text (white on mint fails 4.5:1) when `path_queue.size() == required_steps`. The `[N]칸 이동` callout beside it carries the turn clock (`24px` mono) and a progress bar; the clock turns `FLEET_CRIMSON` in the last 5 s.
-   - **Side columns (nothing ever covers the board):** the board fills the centre, so all other HUD lives on the empty floor in two `380px` columns, `40px` from the edges. Left: RED team panel, phase card. Right: BLUE team panel, controls card.
-     - *Team panel:* team name (`24px`), active turn shown by a `4px` team-colour border **plus** a filled `TO MOVE` tag (never colour alone), score figure (`44px` mono, typographic minus) over a 5-segment `+5` track, round-win pips (first to 3), and the perk slots as keys.
-     - *Phase card:* overline (round · phase), title, body, then the last-event status line and the phase's actions. The primary action is the one `LEGAL_MINT` key.
-     - *Controls card:* cube keys `I II III` (selected = team fill), Undo, Faces, Mode; every key states its shortcut (`1–3`, `WASD / Arrows`, `BKSP`, `TAB`, `SPACE / ENTER`).
-   - **One surface language:** paper (`PAPER_WHITE`) cards with a square `2px` `INK_PRIMARY` border; elevation by border only (no shadows, no glow, no radius). Type scale at 1080p: `14` overline (mono caps), `18` body/keys, `24` titles, `44` score. Keys are `40px` tall with hover, pressed and disabled states. Only palette tokens; no stock UI-kit greys.
+   - **Dashed Technical Callouts:** Custom `Control._draw()` helper (`DashedFrame`, graphite on paper) — 8 lines of GDScript in Godot 4.6 (`draw_dashed_line` is built right into `CanvasItem` in Godot 4!).
+   - **Contestant Speech Bubble:** `PanelContainer` (`StyleBoxFlat` `PAPER_WHITE` fill, `2px` graphite border, `10px` radius, no shadow) + 3-vertex `Polygon2D` speech pointer + `HBoxContainer` of vector arrow `TextureRect`s (`↓ → ←`).
+   - **Center `출발 / ROLL` Pedestal:** Printed box above Row `A`; becomes an inked stamp (graphite fill, paper text, `Go (Enter)`) when `path_queue.size() == required_steps`. The `[N]칸 이동` callout beside it carries the exam clock (`26px` Myeongjo Bold) and a progress bar; the clock turns `FLEET_CRIMSON` in the last 5 s.
+   - **Side columns (nothing ever covers the board):** the board fills the centre, so all other HUD lives on the empty floor in two `380px` columns, `40px` from the edges. Left: Red team sheet, question card. Right: Blue team sheet, controls card.
+     - *Team sheet* and *question card*: see **Answer-sheet surface** below.
+     - *Controls card:* cube keys `I (1) II (2) III (3)` (selected = team-ink fill), Undo step, Faces, Opponent; every key prints its shortcut (`1–3`, `W A S D` / arrows, `Backspace`, `Tab`, `Space` / `Enter`).
+   - **Answer-sheet surface:** `PAPER_WHITE` cards with a thick printed top rule (`4px`, team ink and `6px` on the active sheet) and hairline sides. Team sheet = form rows (`Name`, `Score`, `Rounds`, `Perks`): handwritten name and score in team ink, pen **tally marks** over pencil guides for the `+5`, printed **tick boxes** for round wins, a rubber-stamp `To move`. Question card = round line, bold question, body, the grader's handwritten margin note, and the actions as **exam answer choices** with drawn ①②③ marks; the primary answer is an inked stamp (graphite fill, paper text). Keys are printed boxes `42px` tall with hover, pressed, selected (team-ink fill) and disabled states.
 3. **Interactive 2D↔3D Net Fold Lab (`MemorizeLab3D.tscn`):**
    - Uses a dedicated `SubViewportContainer` (`512×420`) containing 6 `Node3D` hinge joints (`BottomFace` root $\to$ `NorthHinge`, `SouthHinge`, `WestHinge`, `EastHinge` $\to$ `TopHinge`). Dragging an `HSlider` (`0.0` to `1.0`) sets `hinge.rotation = lerp(0.0, PI / 2.0, value)` — exact real-time 3D folding in **12 lines of GDScript**!
 
@@ -76,7 +76,7 @@ Every element in the UI prototype maps directly to native Godot 4.6 nodes with z
 
 ## 5. Assets & Licences Log (`AGENTS.md` P7)
 
-- **Geometry, Shaders & Icons:** 100% original procedural `BoxMesh` / `QuadMesh`, `studio_concrete.gdshader`, `obsidian_slab.gdshader`, `studio_cube_face.gdshader`, `worn_decal.gdshader`, and hand-authored anatomical RPS & broadcast Hangul SVGs (`CC0 / MIT` by Dexter Juevesano).
-- **Bundled Fonts (`res://assets/fonts/`, `OFL-LICENSE.txt`):**
-  - **Archivo Bold** (`Archivo-Bold.ttf`, 192 KB) — SIL Open Font License 1.1 (`Omnibus-Type`).
-  - **JetBrains Mono Bold** (`JetBrainsMono-Bold.ttf`, 274 KB) — SIL Open Font License 1.1 (`JetBrains`).
+- **Geometry, Shaders & Icons:** 100% original procedural `BoxMesh` / `QuadMesh`, `paper_desk.gdshader`, `slate_slab.gdshader`, `plaster_cube_face.gdshader`, `pencil_hatch.gdshaderinc`, `worn_decal.gdshader`, and hand-authored RPS & Hangul SVGs (`CC0 / MIT` by Dexter Juevesano).
+- **Bundled Fonts (`res://assets/fonts/`)**, both SIL Open Font License 1.1, subset and renamed by `tools/subset_fonts.py` (sources: `github.com/google/fonts`, not committed):
+  - **QED Myeongjo** Regular/Bold (`QEDMyeongjo-*.ttf`, ≈ 32 KB each): modified from **Nanum Myeongjo** © 2010 NHN Corporation. "Nanum" is a Reserved Font Name, hence the new name. Licence: `OFL-QEDMyeongjo.txt`.
+  - **QED Hand** Bold (`QEDHand-Bold.ttf`, ≈ 41 KB): modified from **Gaegu** © 2018 The Gaegu Project Authors. Licence: `OFL-QEDHand.txt`.

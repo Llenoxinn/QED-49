@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://d1kr37f3d5kju"
-path="res://.godot/imported/JetBrainsMono-Bold.ttf-f31f88c88fdce3c3d6a7829dad9ca238.fontdata"
+uid="uid://d1ri4qbk0aa24"
+path="res://.godot/imported/QEDMyeongjo-Regular.ttf-0165b6cf94c4d6a9a360f11f9d25ddde.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/JetBrainsMono-Bold.ttf"
-dest_files=["res://.godot/imported/JetBrainsMono-Bold.ttf-f31f88c88fdce3c3d6a7829dad9ca238.fontdata"]
+source_file="res://assets/fonts/QEDMyeongjo-Regular.ttf"
+dest_files=["res://.godot/imported/QEDMyeongjo-Regular.ttf-0165b6cf94c4d6a9a360f11f9d25ddde.fontdata"]
 
 [params]
 

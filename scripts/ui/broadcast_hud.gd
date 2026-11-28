@@ -15,23 +15,98 @@ signal challenge_test_resolved(correct: bool)
 signal next_round_requested()
 signal restart_match_requested()
 
-# 1080p type scale: overline labels, body, titles, big figures.
-const T_OVER := 14
+# The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
+# handwriting for what the players and the grader write on it.
+# 1080p type scale: 18 body/keys, 26 titles, 34 handwritten names, 52 handwritten score.
 const T_BODY := 18
-const T_TITLE := 24
-const T_FIG := 44
+const T_TITLE := 26
+const T_NAME := 34
+const T_FIG := 52
 const EDGE := 40
 const COL_W := 380
 const NUMERALS := ["I", "II", "III"]
-const TEAM_NAMES := ["RED", "BLUE"]
+const TEAM_NAMES := ["Red", "Blue"]
+
+
+## Tally: four pen strokes and a fifth across, over faint pencil guides for the five to win.
+class Tally extends Control:
+	var count := -1
+	var ink := Color.BLACK
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(110, 48)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_state(n: int, c: Color) -> void:
+		if n != count or c != ink:
+			count = n
+			ink = c
+			queue_redraw()
+
+	func _draw() -> void:
+		var top := 6.0
+		var h := size.y - 12.0
+		var gap := 17.0
+		var guide := Color(UWPalette.INK_TECHNICAL, 0.28)
+		var leans: Array[float] = [1.5, -1.0, 2.0, -0.5] # fixed lean per stroke: written, not stamped
+		for i in range(4):
+			var x := 10.0 + i * gap
+			var col := ink if i < count else guide
+			draw_line(Vector2(x + leans[i], top), Vector2(x - leans[i] * 0.5, top + h), col, 3.0 if i < count else 1.5, true)
+		var cross := ink if count >= 5 else guide
+		draw_line(Vector2(2.0, top + h * 0.8), Vector2(10.0 + 3.0 * gap + 8.0, top + h * 0.2), cross, 3.0 if count >= 5 else 1.5, true)
+
+
+## A printed answer box, ticked in pen when the round is won.
+class TickBox extends Control:
+	var checked := false
+	var ink := Color.BLACK
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(28, 28)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_state(on: bool, c: Color) -> void:
+		if on != checked or c != ink:
+			checked = on
+			ink = c
+			queue_redraw()
+
+	func _draw() -> void:
+		draw_rect(Rect2(3, 5, 20, 20), UWPalette.INK_PRIMARY, false, 1.5)
+		if checked:
+			draw_polyline(PackedVector2Array([Vector2(6, 15), Vector2(12, 22), Vector2(26, 1)]), ink, 3.5, true)
+
+
+## Exam answer-choice mark: a printed digit in a circle (the bundled fonts have no ①②③).
+class ChoiceMark extends Control:
+	var digit := 1
+	var font: Font
+	var ink := Color.BLACK
+
+	func _init(n: int, f: Font, c: Color) -> void:
+		digit = n
+		font = f
+		ink = c
+		custom_minimum_size = Vector2(26, 26)
+		size = custom_minimum_size
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var mid := size * 0.5
+		draw_arc(mid, 11.0, 0.0, TAU, 40, ink, 1.5, true)
+		var s := str(digit)
+		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		draw_string(font, Vector2(mid.x - w * 0.5, mid.y + 5.5), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
+
 
 var _arrow_tex: Texture2D
 var _bust_tex: Texture2D
 var _chulbal_tex: Texture2D
 var _kan_idong_tex: Texture2D
-var _font_disp: Font
-var _font_mono: Font
-var _font_body: FontVariation # Archivo Bold sets too tight at 18px; open it up for running text
+var _font_print: Font
+var _font_bold: Font
+var _font_hand: Font
 
 # Top-centre turn module
 var _unit_tag_lbl: Label
@@ -46,22 +121,22 @@ var _timer_bar: ProgressBar
 var _timer_total := 1.0
 var _timer_phase := -1
 
-# Side-column team panels, indexed by player
+# Side-column answer sheets, indexed by player
 var _team_panels: Array[PanelContainer] = []
 var _name_lbls: Array[Label] = []
 var _turn_lbls: Array[Label] = []
 var _score_lbls: Array[Label] = []
-var _score_segs: Array = [] # per team: Array[Panel]
-var _round_pips: Array = [] # per team: Array[Panel]
+var _tallies: Array[Tally] = []
+var _round_boxes: Array = [] # per team: Array[TickBox]
 var _perk_btns: Array = [] # per team: Array[Button]
 var _shown_perks: Array = [[], []] # perk ids behind each team's slot buttons
 
-# Phase card (left column) and controls (right column)
+# Question card (left column) and controls (right column)
 var _phase_over: Label
 var _phase_title: Label
 var _phase_body: Label
-var _status_lbl: Label
 var _phase_rule: ColorRect
+var _status_lbl: Label
 var _phase_actions: VBoxContainer
 var _actions_key := ""
 var _die_btns: Array[Button] = []
@@ -75,12 +150,9 @@ func _ready() -> void:
 	_bust_tex = load("res://assets/icons/contestant_bust.svg")
 	_chulbal_tex = load("res://assets/icons/ko_chulbal.svg")
 	_kan_idong_tex = load("res://assets/icons/ko_kan_idong.svg")
-	_font_disp = UWPalette.font_display()
-	_font_mono = UWPalette.font_mono()
-	_font_body = FontVariation.new()
-	_font_body.base_font = _font_disp
-	_font_body.spacing_glyph = 1
-	_font_body.spacing_space = 2
+	_font_print = UWPalette.font_print()
+	_font_bold = UWPalette.font_print_bold()
+	_font_hand = UWPalette.font_hand()
 	_build_hud()
 
 
@@ -96,8 +168,12 @@ func _label(text: String, font: Font, px: int, col: Color) -> Label:
 	return l
 
 
-func _overline(text: String) -> Label:
-	return _label(text, _font_mono, T_OVER, UWPalette.INK_TECHNICAL)
+## Printed form label ("Score", "Rounds"): sentence case, light graphite, never an eyebrow.
+func _field(text: String) -> Label:
+	var l := _label(text, _font_print, T_BODY, UWPalette.INK_TECHNICAL)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.custom_minimum_size = Vector2(76, 0)
+	return l
 
 
 func _vbox(sep: int) -> VBoxContainer:
@@ -112,21 +188,28 @@ func _hbox(sep: int) -> HBoxContainer:
 	return h
 
 
+## Answer-sheet box: thick printed rule on top, hairline on the other sides.
+func _sheet_box(rule: Color, top: int) -> StyleBoxFlat:
+	var sb := UWPalette.make_box(UWPalette.PAPER_WHITE, rule, 1, 0, 20, 16)
+	sb.border_width_top = top
+	return sb
+
+
 func _card() -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UWPalette.make_box(UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY, 2, 0, 20, 16))
+	p.add_theme_stylebox_override("panel", _sheet_box(UWPalette.INK_PRIMARY, 4))
 	return p
 
 
 func _rule() -> ColorRect:
 	var r := ColorRect.new()
 	r.custom_minimum_size = Vector2(0, 1)
-	r.color = Color(UWPalette.INK_TECHNICAL, 0.35)
+	r.color = Color(UWPalette.INK_TECHNICAL, 0.45)
 	return r
 
 
 func _team_col(p: int) -> Color:
-	return UWPalette.FLEET_CRIMSON if p == 0 else UWPalette.FLEET_COBALT
+	return UWPalette.team_ink(p)
 
 
 ## Returns true (and remembers key) when a node's look must be rebuilt; skips per-frame StyleBox churn.
@@ -140,32 +223,28 @@ func _needs_paint(node: Object, key: String) -> bool:
 func _key(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.focus_mode = Control.FOCUS_NONE # play is keyboard-driven; every key shows its shortcut
-	b.custom_minimum_size = Vector2(0, 40)
-	b.add_theme_font_override("font", _font_mono)
+	b.focus_mode = Control.FOCUS_NONE # play is keyboard-driven; every key prints its shortcut
+	b.custom_minimum_size = Vector2(0, 42)
+	b.add_theme_font_override("font", _font_print)
 	b.add_theme_font_size_override("font_size", T_BODY)
 	_paint_key(b, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
 	return b
 
 
+## Printed answer box; `fill` is the paper (or the ink when the key is selected / stamped).
 func _paint_key(b: Button, fill: Color, ink: Color) -> void:
 	if not _needs_paint(b, fill.to_html() + ink.to_html()):
 		return
-	b.add_theme_stylebox_override("normal", UWPalette.make_box(fill, UWPalette.INK_PRIMARY, 2, 0, 12, 6))
-	b.add_theme_stylebox_override("hover", UWPalette.make_box(fill.darkened(0.08), UWPalette.INK_PRIMARY, 2, 0, 12, 6))
-	b.add_theme_stylebox_override("pressed", UWPalette.make_box(UWPalette.INK_PRIMARY, UWPalette.INK_PRIMARY, 2, 0, 12, 6))
+	b.add_theme_stylebox_override("normal", UWPalette.make_box(fill, UWPalette.INK_PRIMARY, 1, 2, 12, 6))
+	b.add_theme_stylebox_override("hover", UWPalette.make_box(fill.darkened(0.07), UWPalette.INK_PRIMARY, 2, 2, 12, 6))
+	b.add_theme_stylebox_override("pressed", UWPalette.make_box(UWPalette.INK_PRIMARY, UWPalette.INK_PRIMARY, 1, 2, 12, 6))
 	b.add_theme_stylebox_override(
-		"disabled", UWPalette.make_box(UWPalette.PAPER_WHITE, Color(UWPalette.INK_TECHNICAL, 0.35), 2, 0, 12, 6)
+		"disabled", UWPalette.make_box(UWPalette.PAPER_WHITE, Color(UWPalette.INK_TECHNICAL, 0.35), 1, 2, 12, 6)
 	)
 	for slot in ["font_color", "font_hover_color", "font_focus_color"]:
 		b.add_theme_color_override(slot, ink)
 	b.add_theme_color_override("font_pressed_color", UWPalette.PAPER_WHITE)
 	b.add_theme_color_override("font_disabled_color", Color(UWPalette.INK_TECHNICAL, 0.6))
-
-
-func _flat(node: Control, slot: String, fill: Color, border: Color, width: int) -> void:
-	if _needs_paint(node, "%s%s%d" % [fill.to_html(), border.to_html(), width]):
-		node.add_theme_stylebox_override(slot, UWPalette.make_box(fill, border, width, 0, 20, 16))
 
 
 # --- layout -----------------------------------------------------------------
@@ -178,11 +257,11 @@ func _build_hud() -> void:
 
 	_build_turn_module(root)
 
-	# Side columns live on the empty floor left and right of the board, so nothing covers play.
+	# Side columns live on the desk left and right of the board, so nothing covers play.
 	var left := _column(root, true)
 	left.add_child(_build_team_panel(0))
 	_spacer(left)
-	left.add_child(_build_phase_card())
+	left.add_child(_build_question_card())
 
 	var right := _column(root, false)
 	right.add_child(_build_team_panel(1))
@@ -222,20 +301,21 @@ func _build_turn_module(root: Control) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
 
-	# Contestant glyph + speech-bubble step ribbon (University War schematic)
+	# Contestant glyph + speech-bubble step ribbon (University War schematic, drawn in graphite)
 	var contestant := DashedFrame.new(16, 10)
-	contestant.fill_color = Color(UWPalette.PAPER_WHITE, 0.92)
-	contestant.custom_minimum_size = Vector2(120, 0)
+	contestant.fill_color = UWPalette.PAPER_WHITE
+	contestant.stroke_color = UWPalette.INK_PRIMARY
+	contestant.custom_minimum_size = Vector2(124, 0)
 	row.add_child(contestant)
-	var c_v := _vbox(4)
+	var c_v := _vbox(2)
 	c_v.alignment = BoxContainer.ALIGNMENT_END
 	contestant.add_child(c_v)
-	_unit_tag_lbl = _label("RED · I", _font_mono, T_OVER, UWPalette.FLEET_CRIMSON)
+	_unit_tag_lbl = _label("Red I", _font_hand, 24, UWPalette.FLEET_CRIMSON)
 	_unit_tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c_v.add_child(_unit_tag_lbl)
 	var bust := TextureRect.new()
 	bust.texture = _bust_tex
-	bust.custom_minimum_size = Vector2(60, 64)
+	bust.custom_minimum_size = Vector2(60, 60)
 	bust.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	bust.modulate = UWPalette.INK_PRIMARY
@@ -251,7 +331,7 @@ func _build_turn_module(root: Control) -> void:
 	_arrow_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	speech.add_child(_arrow_hbox)
 
-	# 출발 / ROLL pedestal
+	# 출발 / ROLL: a printed box that becomes an inked stamp once the path is complete
 	_roll_btn = Button.new()
 	_roll_btn.custom_minimum_size = Vector2(124, 104)
 	_roll_btn.focus_mode = Control.FOCUS_NONE
@@ -269,13 +349,14 @@ func _build_turn_module(root: Control) -> void:
 	_chulbal_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_chulbal_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r_v.add_child(_chulbal_rect)
-	_roll_sub_lbl = _label("0 / 3", _font_mono, T_OVER, UWPalette.INK_TECHNICAL)
+	_roll_sub_lbl = _label("0 / 3", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 	_roll_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	r_v.add_child(_roll_sub_lbl)
 
-	# [N] 칸 이동 + turn clock
+	# [N] 칸 이동 + exam clock
 	var step_box := DashedFrame.new(20, 12)
-	step_box.fill_color = Color(UWPalette.PAPER_WHITE, 0.92)
+	step_box.fill_color = UWPalette.PAPER_WHITE
+	step_box.stroke_color = UWPalette.INK_PRIMARY
 	step_box.custom_minimum_size = Vector2(240, 0)
 	row.add_child(step_box)
 	var s_v := _vbox(8)
@@ -284,7 +365,7 @@ func _build_turn_module(root: Control) -> void:
 	var ko_row := _hbox(6)
 	ko_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	s_v.add_child(ko_row)
-	_step_num_lbl = _label("[3]", _font_mono, T_TITLE, UWPalette.INK_PRIMARY)
+	_step_num_lbl = _label("[3]", _font_bold, T_TITLE, UWPalette.INK_PRIMARY)
 	ko_row.add_child(_step_num_lbl)
 	var kan := TextureRect.new()
 	kan.texture = _kan_idong_tex
@@ -293,7 +374,7 @@ func _build_turn_module(root: Control) -> void:
 	kan.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	kan.modulate = UWPalette.INK_PRIMARY
 	ko_row.add_child(kan)
-	_timer_lbl = _label("25.0s", _font_mono, T_TITLE, UWPalette.INK_PRIMARY)
+	_timer_lbl = _label("25.0s", _font_bold, T_TITLE, UWPalette.INK_PRIMARY)
 	_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s_v.add_child(_timer_lbl)
 	_timer_bar = ProgressBar.new()
@@ -311,54 +392,50 @@ func _build_team_panel(p: int) -> PanelContainer:
 	var v := _vbox(12)
 	panel.add_child(v)
 
-	var head := _hbox(8)
+	var head := _hbox(10)
 	v.add_child(head)
-	var name_lbl := _label(TEAM_NAMES[p] + " FLEET", _font_disp, T_TITLE, _team_col(p))
+	head.add_child(_field("Name"))
+	var name_lbl := _label(TEAM_NAMES[p], _font_hand, T_NAME, _team_col(p))
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(name_lbl)
-	# Filled tag: the active team reads by shape and text, not by border colour alone.
-	var turn := _label("TO MOVE", _font_mono, T_OVER, UWPalette.PAPER_WHITE)
+	# Rubber stamp: the active team reads by a stamped word, not by colour alone.
+	var turn := _label("To move", _font_hand, 22, _team_col(p))
 	turn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	turn.add_theme_stylebox_override("normal", UWPalette.make_box(_team_col(p), _team_col(p), 0, 0, 8, 4))
+	turn.add_theme_stylebox_override("normal", UWPalette.make_box(Color(0, 0, 0, 0), _team_col(p), 2, 16, 12, 2))
 	head.add_child(turn)
 
-	var score_row := _hbox(10)
+	var score_row := _hbox(12)
 	v.add_child(score_row)
-	var score := _label("+0", _font_mono, T_FIG, UWPalette.INK_PRIMARY)
+	score_row.add_child(_field("Score"))
+	var score := _label("+0", _font_hand, T_FIG, _team_col(p))
+	score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	score.custom_minimum_size = Vector2(70, 0)
 	score_row.add_child(score)
-	var target := _label("/ +%d TO WIN ROUND" % MatchState.TARGET_SCORE, _font_mono, T_OVER, UWPalette.INK_TECHNICAL)
-	target.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	target.size_flags_vertical = Control.SIZE_FILL
+	var tally := Tally.new()
+	tally.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	score_row.add_child(tally)
+	var target := _label("of %d" % MatchState.TARGET_SCORE, _font_print, T_BODY, UWPalette.INK_TECHNICAL)
+	target.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	score_row.add_child(target)
-
-	var seg_row := _hbox(6)
-	v.add_child(seg_row)
-	var segs: Array[Panel] = []
-	for i in range(MatchState.TARGET_SCORE):
-		var seg := Panel.new()
-		seg.custom_minimum_size = Vector2(0, 12)
-		seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		seg_row.add_child(seg)
-		segs.append(seg)
 
 	var rounds_row := _hbox(8)
 	v.add_child(rounds_row)
-	var r_lbl := _overline("ROUNDS (FIRST TO %d)" % MatchState.TARGET_ROUND_WINS)
-	r_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rounds_row.add_child(r_lbl)
-	var pips: Array[Panel] = []
+	rounds_row.add_child(_field("Rounds"))
+	var boxes: Array[TickBox] = []
 	for i in range(MatchState.TARGET_ROUND_WINS):
-		var pip := Panel.new()
-		pip.custom_minimum_size = Vector2(18, 18)
-		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		rounds_row.add_child(pip)
-		pips.append(pip)
+		var box := TickBox.new()
+		box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rounds_row.add_child(box)
+		boxes.append(box)
+	var r_hint := _label("first to %d" % MatchState.TARGET_ROUND_WINS, _font_print, T_BODY, UWPalette.INK_TECHNICAL)
+	r_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rounds_row.add_child(r_hint)
 
 	v.add_child(_rule())
-	v.add_child(_overline("PERKS"))
 	var perk_row := _hbox(8)
 	v.add_child(perk_row)
+	perk_row.add_child(_field("Perks"))
 	var pbs: Array[Button] = []
 	for s in range(PerkSystem.MAX_SLOTS):
 		var pb := _key("—")
@@ -372,27 +449,29 @@ func _build_team_panel(p: int) -> PanelContainer:
 	_name_lbls.append(name_lbl)
 	_turn_lbls.append(turn)
 	_score_lbls.append(score)
-	_score_segs.append(segs)
-	_round_pips.append(pips)
+	_tallies.append(tally)
+	_round_boxes.append(boxes)
 	_perk_btns.append(pbs)
 	return panel
 
 
-func _build_phase_card() -> PanelContainer:
+func _build_question_card() -> PanelContainer:
 	var card := _card()
 	var v := _vbox(10)
 	card.add_child(v)
-	_phase_over = _overline("")
+	_phase_over = _label("", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 	v.add_child(_phase_over)
-	_phase_title = _label("", _font_disp, T_TITLE, UWPalette.INK_PRIMARY)
+	_phase_title = _label("", _font_bold, T_TITLE, UWPalette.INK_PRIMARY)
 	_phase_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_phase_title)
-	_phase_body = _label("", _font_body, T_BODY, UWPalette.INK_PRIMARY)
+	_phase_body = _label("", _font_print, T_BODY, UWPalette.INK_PRIMARY)
 	_phase_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_phase_body.add_theme_constant_override("line_spacing", 4)
 	v.add_child(_phase_body)
 	_phase_rule = _rule()
 	v.add_child(_phase_rule)
-	_status_lbl = _label("", _font_body, T_BODY, UWPalette.INK_TECHNICAL)
+	# The grader's margin note: the last result, in handwriting.
+	_status_lbl = _label("", _font_hand, 24, UWPalette.INK_PRIMARY)
 	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_status_lbl)
 	_phase_actions = _vbox(8)
@@ -402,29 +481,34 @@ func _build_phase_card() -> PanelContainer:
 
 func _build_controls() -> PanelContainer:
 	var card := _card()
-	var v := _vbox(10)
+	var v := _vbox(12)
 	card.add_child(v)
 
-	v.add_child(_overline("CUBE · KEYS 1–3"))
 	var fleet_row := _hbox(8)
 	v.add_child(fleet_row)
+	fleet_row.add_child(_field("Cube"))
 	for i in range(MatchState.FLEET_SIZE):
-		var fb := _key(NUMERALS[i])
+		var fb := _key("%s (%d)" % [NUMERALS[i], i + 1])
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fb.pressed.connect(func() -> void: die_selected.emit(i))
 		fleet_row.add_child(fb)
 		_die_btns.append(fb)
 
-	v.add_child(_overline("PATH · WASD / ARROWS"))
-	_undo_btn = _key("UNDO STEP · BKSP")
+	var path_row := _hbox(8)
+	v.add_child(path_row)
+	path_row.add_child(_field("Path"))
+	_undo_btn = _key("Undo step (Backspace)")
+	_undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_undo_btn.pressed.connect(func() -> void: undo_requested.emit())
-	v.add_child(_undo_btn)
+	path_row.add_child(_undo_btn)
+	var path_hint := _label("Steps: W A S D or arrow keys", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
+	v.add_child(path_hint)
 
 	v.add_child(_rule())
-	_faces_btn = _key("FACES: BLIND · TAB")
+	_faces_btn = _key("Faces: hidden (Tab)")
 	_faces_btn.pressed.connect(func() -> void: toggle_practice_faces_requested.emit())
 	v.add_child(_faces_btn)
-	_bot_btn = _key("MODE: VS BOT")
+	_bot_btn = _key("Opponent: bot")
 	_bot_btn.pressed.connect(func() -> void: toggle_bot_mode_requested.emit())
 	v.add_child(_bot_btn)
 	return card
@@ -450,7 +534,7 @@ func refresh_all(
 	var team_col := _team_col(p)
 	var in_path := match_state.phase == MatchState.Phase.SELECT_AND_PATH
 
-	_unit_tag_lbl.text = "%s · %s" % [TEAM_NAMES[p], NUMERALS[match_state.selected_die_idx]]
+	_unit_tag_lbl.text = "%s %s" % [TEAM_NAMES[p], NUMERALS[match_state.selected_die_idx]]
 	_unit_tag_lbl.add_theme_color_override("font_color", team_col)
 	_step_num_lbl.text = "[%d]" % match_state.required_steps
 	_refresh_timer(match_state.phase, time_left)
@@ -463,15 +547,16 @@ func refresh_all(
 	)
 	_roll_btn.disabled = not ready_to_roll
 	if ready_to_roll:
-		# Mint fill takes ink, not white: white on mint fails 4.5:1.
-		_paint_key(_roll_btn, UWPalette.LEGAL_MINT, UWPalette.INK_PRIMARY)
-		_roll_sub_lbl.text = "GO · ENTER"
+		_paint_key(_roll_btn, UWPalette.INK_PRIMARY, UWPalette.PAPER_WHITE) # inked stamp
+		_chulbal_rect.modulate = UWPalette.PAPER_WHITE
+		_roll_sub_lbl.text = "Go (Enter)"
+		_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.PAPER_WHITE)
 	else:
 		_paint_key(_roll_btn, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
 		_roll_btn.add_theme_stylebox_override("disabled", _roll_btn.get_theme_stylebox("normal"))
+		_chulbal_rect.modulate = UWPalette.INK_PRIMARY
 		_roll_sub_lbl.text = "%d / %d" % [match_state.queued_dirs.size(), match_state.required_steps]
-	_chulbal_rect.modulate = UWPalette.INK_PRIMARY
-	_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.INK_PRIMARY if ready_to_roll else UWPalette.INK_TECHNICAL)
+		_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.INK_TECHNICAL)
 
 	for t in range(2):
 		_refresh_team(t, match_state, vs_bot, is_animating)
@@ -487,10 +572,10 @@ func refresh_all(
 			_paint_key(btn, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
 	_undo_btn.disabled = not human_turn or match_state.queued_dirs.is_empty()
 
-	_faces_btn.text = "FACES: SHOWN · TAB" if practice_faces else "FACES: BLIND · TAB"
-	_bot_btn.text = "MODE: VS BOT" if vs_bot else "MODE: LOCAL 2P"
+	_faces_btn.text = "Faces: shown (Tab)" if practice_faces else "Faces: hidden (Tab)"
+	_bot_btn.text = "Opponent: bot" if vs_bot else "Opponent: local player"
 
-	_refresh_phase_card(match_state, vs_bot, status_msg, is_animating)
+	_refresh_question_card(match_state, vs_bot, status_msg, is_animating)
 
 
 func _refresh_timer(phase: int, time_left: float) -> void:
@@ -508,20 +593,19 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 	var col := _team_col(t)
 	var over := ms.phase == MatchState.Phase.ROUND_OVER or ms.phase == MatchState.Phase.MATCH_OVER
 	var active := t == ms.active_player and not over
-	_flat(_team_panels[t], "panel", UWPalette.PAPER_WHITE, col if active else UWPalette.INK_PRIMARY, 4 if active else 2)
+	var panel := _team_panels[t]
+	if _needs_paint(panel, "active" if active else "idle"):
+		# Active sheet: its top rule is inked in the team colour, plus the stamp.
+		panel.add_theme_stylebox_override("panel", _sheet_box(col if active else UWPalette.INK_PRIMARY, 6 if active else 4))
 	_turn_lbls[t].modulate.a = 1.0 if active else 0.0
-	_name_lbls[t].text = TEAM_NAMES[t] + (" · BOT" if vs_bot and t == 1 else " FLEET")
+	_name_lbls[t].text = "Bot" if vs_bot and t == 1 else TEAM_NAMES[t]
 
 	var score: int = ms.scores[t]
-	_score_lbls[t].text = ("%+d" % score).replace("-", "−")
-	var segs: Array[Panel] = _score_segs[t]
-	for i in range(segs.size()):
-		var filled := i < score
-		_flat(segs[i], "panel", col if filled else Color(0, 0, 0, 0), col if filled else Color(UWPalette.INK_TECHNICAL, 0.45), 1)
-	var pips: Array[Panel] = _round_pips[t]
-	for i in range(pips.size()):
-		var won := i < ms.round_wins[t]
-		_flat(pips[i], "panel", UWPalette.INK_PRIMARY if won else Color(0, 0, 0, 0), UWPalette.INK_PRIMARY, 2)
+	_score_lbls[t].text = "%+d" % score
+	_tallies[t].set_state(score, col)
+	var boxes: Array[TickBox] = _round_boxes[t]
+	for i in range(boxes.size()):
+		boxes[i].set_state(i < ms.round_wins[t], col)
 
 	var held: Array = ms.perks[t]
 	_shown_perks[t] = held.duplicate()
@@ -531,7 +615,7 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 		var pb := pbs[s]
 		if s < held.size():
 			var pk: int = held[s]
-			pb.text = "%s %s" % [PerkSystem.code(pk), PerkSystem.display_name(pk)]
+			pb.text = PerkSystem.display_name(pk)
 			pb.disabled = not (
 				can_act
 				and (
@@ -577,70 +661,66 @@ func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color)
 				tex_r.rotation_degrees = -90.0
 			holder.add_child(tex_r)
 		else:
+			# Empty answer box with its printed step number.
 			slot.add_theme_stylebox_override(
-				"panel", UWPalette.make_box(UWPalette.PAPER_WHITE.darkened(0.04), Color(UWPalette.INK_TECHNICAL, 0.4), 1, 2, 2, 2)
+				"panel", UWPalette.make_box(UWPalette.PAPER_WHITE, Color(UWPalette.INK_TECHNICAL, 0.5), 1, 0, 2, 2)
 			)
-			var num := _label(str(i + 1), _font_mono, T_OVER, UWPalette.INK_TECHNICAL)
+			var num := _label(str(i + 1), _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 			num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			slot.add_child(num)
 		_arrow_hbox.add_child(slot)
 
 
-func _refresh_phase_card(ms: MatchState, vs_bot: bool, status_msg: String, is_animating: bool) -> void:
+func _refresh_question_card(ms: MatchState, vs_bot: bool, status_msg: String, is_animating: bool) -> void:
 	var p := ms.active_player
 	var held: Array = ms.perks[p]
 	var bot_turn := vs_bot and p == 1 # the bot resolves its own challenge/reaction in arena_match
 	var actions: Array = [] # each: [label, Callable, is_primary]
+	var cfg := ms.get_round_config()
+	_phase_over.text = "Round %d of %d, %s" % [ms.round_number, MatchState.MAX_ROUNDS, str(cfg["name"])]
 
 	match ms.phase:
 		MatchState.Phase.MEMORIZE:
-			var cfg := ms.get_round_config()
-			_phase_over.text = "ROUND %d · %s" % [ms.round_number, str(cfg["name"]).to_upper()]
-			_phase_title.text = "Memorize your fleet"
-			_phase_body.text = "Study every cube face now. They go blind once you lock in."
-			actions.append(["LOCK IN · SPACE", func() -> void: lock_in_memorize_requested.emit(), true])
+			_phase_title.text = "Memorize your fleet."
+			_phase_body.text = "Study every cube face now. They are hidden once you lock in."
+			actions.append(["Lock in (Space)", func() -> void: lock_in_memorize_requested.emit(), true])
 		MatchState.Phase.SELECT_AND_PATH:
-			var who: String = "Bot" if vs_bot and p == 1 else TEAM_NAMES[p].capitalize()
-			_phase_over.text = "ROUND %d · TURN" % ms.round_number
-			_phase_title.text = "%s to move" % who
+			var who: String = "Bot" if bot_turn else TEAM_NAMES[p]
+			_phase_title.text = "%s to move." % who
 			# The match loop's live hint ("Queue 4 steps…", last result) is the most specific copy here.
 			_phase_body.text = status_msg if status_msg != "" else "Queue exactly %d steps, then press 출발." % ms.required_steps
 		MatchState.Phase.CHALLENGE_LOCKDOWN:
-			_phase_over.text = "CHALLENGE CELL"
-			_phase_title.text = "Challenge lockdown"
-			_phase_body.text = "The 15 s math keypad isn't built yet. Until it is, pick the outcome:"
+			_phase_title.text = "Challenge cell."
+			_phase_body.text = "The 15-second maths keypad isn't built yet. Until it is, choose the outcome:"
 			if not bot_turn:
-				actions.append(["SOLVE · +1 PERK", func() -> void: challenge_test_resolved.emit(true), true])
-				actions.append(["MISS · OPPONENT STEALS", func() -> void: challenge_test_resolved.emit(false), false])
+				actions.append(["Solved: gain a perk", func() -> void: challenge_test_resolved.emit(true), true])
+				actions.append(["Missed: opponent gains it", func() -> void: challenge_test_resolved.emit(false), false])
 		MatchState.Phase.REACTION_WINDOW:
-			_phase_over.text = "LANDING"
-			_phase_title.text = "Reaction window"
+			_phase_title.text = "Landing reaction."
 			_phase_body.text = "Shield the result, or tip the cube 90° with Pivot, before the score locks."
 			if not bot_turn:
 				if held.has(PerkSystem.Perk.SHIELD):
-					actions.append(["USE SHIELD", func() -> void: perk_requested.emit(PerkSystem.Perk.SHIELD), false])
+					actions.append(["Use Shield", func() -> void: perk_requested.emit(PerkSystem.Perk.SHIELD), false])
 				if held.has(PerkSystem.Perk.PIVOT):
-					for item in [["PIVOT ↑", DiceState.DIR_NORTH], ["PIVOT ↓", DiceState.DIR_SOUTH],
-							["PIVOT ←", DiceState.DIR_WEST], ["PIVOT →", DiceState.DIR_EAST]]:
+					for item in [["Pivot ↑", DiceState.DIR_NORTH], ["Pivot ↓", DiceState.DIR_SOUTH],
+							["Pivot ←", DiceState.DIR_WEST], ["Pivot →", DiceState.DIR_EAST]]:
 						var d_vec: Vector2i = item[1]
 						actions.append([item[0], func() -> void: pivot_dir_requested.emit(d_vec), false])
-				actions.append(["LOCK SCORE", func() -> void: skip_reaction_requested.emit(), true])
+				actions.append(["Lock the score", func() -> void: skip_reaction_requested.emit(), true])
 		MatchState.Phase.ROUND_OVER:
-			_phase_over.text = "ROUND %d" % ms.round_number
-			_phase_title.text = "%s wins the round" % TEAM_NAMES[ms.last_round_winner].capitalize()
-			_phase_body.text = "Series: Red %d – %d Blue" % [ms.round_wins[0], ms.round_wins[1]]
-			actions.append(["NEXT ROUND · ENTER", func() -> void: next_round_requested.emit(), true])
+			_phase_title.text = "%s wins the round." % TEAM_NAMES[ms.last_round_winner]
+			_phase_body.text = "Rounds so far: Red %d, Blue %d." % [ms.round_wins[0], ms.round_wins[1]]
+			actions.append(["Next round (Enter)", func() -> void: next_round_requested.emit(), true])
 		MatchState.Phase.MATCH_OVER:
-			_phase_over.text = "Q.E.D."
-			_phase_title.text = "%s wins the match" % TEAM_NAMES[ms.match_winner].capitalize()
-			_phase_body.text = "Final series: Red %d – %d Blue" % [ms.round_wins[0], ms.round_wins[1]]
-			actions.append(["NEW MATCH", func() -> void: restart_match_requested.emit(), true])
+			_phase_over.text = "Q.E.D. ■"
+			_phase_title.text = "%s wins the match." % TEAM_NAMES[ms.match_winner]
+			_phase_body.text = "Final rounds: Red %d, Blue %d." % [ms.round_wins[0], ms.round_wins[1]]
+			actions.append(["New match", func() -> void: restart_match_requested.emit(), true])
 
 	# Memorize and path phases already say what status_msg says; elsewhere it carries the last result.
 	_status_lbl.text = status_msg
 	_status_lbl.visible = status_msg != "" and ms.phase != MatchState.Phase.MEMORIZE and ms.phase != MatchState.Phase.SELECT_AND_PATH
-
 	_phase_rule.visible = _status_lbl.visible or (not actions.is_empty() and not is_animating)
 
 	var key := "%d|%s|%s|%s" % [ms.phase, str(held), str(is_animating), str(bot_turn)]
@@ -651,9 +731,18 @@ func _refresh_phase_card(ms: MatchState, vs_bot: bool, status_msg: String, is_an
 		c.queue_free()
 	if is_animating:
 		return
-	for a in actions:
+	# Exam answer choices ① ② …: they are real alternatives, so the numbering carries meaning.
+	for i in range(actions.size()):
+		var a: Array = actions[i]
 		var b := _key(a[0])
-		if a[2]:
-			_paint_key(b, UWPalette.LEGAL_MINT, UWPalette.INK_PRIMARY)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var primary: bool = a[2]
+		if primary:
+			_paint_key(b, UWPalette.INK_PRIMARY, UWPalette.PAPER_WHITE) # the stamped answer
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			(b.get_theme_stylebox(state) as StyleBoxFlat).content_margin_left = 48
+		var mark := ChoiceMark.new(i + 1, _font_print, UWPalette.PAPER_WHITE if primary else UWPalette.INK_PRIMARY)
+		mark.position = Vector2(12, 8)
+		b.add_child(mark)
 		b.pressed.connect(a[1])
 		_phase_actions.add_child(b)

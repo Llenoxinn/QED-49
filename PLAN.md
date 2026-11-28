@@ -11,7 +11,7 @@ Rules for agents: `AGENTS.md`. Visual & Godot 4.6 3D/UI spec: `DESIGN.md`. Sessi
 |---|---|---|
 | **1. "Click endpoint, BFS picks the path"** | 3D cube rotation is **non-commutative**: two 4-step paths to the same tile produce *different* bottom faces. Auto-routing breaks player control. | **Interactive *University War* Step Ribbon:** Player queues exact `↑ ↓ ← →` steps (`WASD`, Arrows, or 3D tile raycast click + `Backspace` undo) into the speech-bubble command ribbon above the `출발 / ROLL` pedestal. |
 | **2. Memorizing 3 separate nets (18 faces) + `a ⋄ b` on Round 1** | Even *University War* contestants memorized **1 net** using finger-anchoring. 18 faces at once turns Round 1 into blind guessing. | **Progressive Fleet Net Ramp + 3D Net Fold Lab:** Rounds 1–2 share **1 Master Net** across your 3 fleet dice (each cube still diverges in 3D orientation as it rolls). Rounds 3–4 use **2 nets**; Round 5 uses **3 nets**. Memorize Phase includes an interactive **2D↔3D folding rig**. |
-| **3. Faking 3D rolls with 2D sprite swaps** | Flat 2D sprites lose the tactile spatial feel of the *University War* broadcast reference and require 24-state sprite juggling. | **True Pitched 3D Perspective Stage (`Camera3D`, `fov = 34°`):** Physical `BoxMesh` beveled obsidian slabs + real `Node3D` 3D cubes pivoting 90° around their leading bottom edge (`Marker3D` hinge tween, ~40 lines of GDScript). |
+| **3. Faking 3D rolls with 2D sprite swaps** | Flat 2D sprites lose the tactile spatial feel of the *University War* broadcast reference and require 24-state sprite juggling. | **True Pitched 3D Perspective Stage (`Camera3D`, `fov = 34°`):** Physical `BoxMesh` slate slabs + real `Node3D` 3D cubes pivoting 90° around their leading bottom edge (`Marker3D` hinge tween, ~40 lines of GDScript). |
 | **4. 8 perks + free-text math answers (`"no integer solution"`, `"3/10"`)** | Bluff perks do nothing vs. AI, and string-parsing math answers under a 15s timer causes unfair losses. | **5 Crisp Tactical Perks + Numeric Keypad Terminal:** Every `⋄` Skill Challenge resolves to an **exact integer** typed on a tactile *University War* keypad (`0–9`, `-`, `CLR`, `ENTER`). |
 
 ---
@@ -25,7 +25,7 @@ Rules for agents: `AGENTS.md`. Visual & Godot 4.6 3D/UI spec: `DESIGN.md`. Sessi
 - **Godot 4.6 Hybrid 3D-Stage + 2D-Broadcast-HUD Layout (`DESIGN.md`):**
   - **`Arena3D` (`Node3D`):**
     - `Camera3D` (`projection = PERSPECTIVE`, `fov = 34°`, `position = Vector3(0, 8.6, 7.4)`, pitched `-51.5°` looking across the $7 \times 7$ monolith stage — matching the exact pitched foreshortening of the *University War* broadcast graphic).
-    - `StudioFloor` (matte architectural concrete backdrop) + `BoardGrid` (`49` beveled obsidian `MeshInstance3D` slabs with crisp white vector Rock/Paper/Scissors `Sprite3D`/shader decals and `StaticBody3D` click raycasting).
+    - `StudioFloor` (graph-paper exam desk) + `BoardGrid` (`49` slate `MeshInstance3D` slabs with worn white-chalk Rock/Paper/Scissors shader decals and `StaticBody3D` click raycasting).
     - `FleetCubes` (`6` `Node3D` rigs: `PivotHinge -> CubeMesh`, rolling edge-over-edge with `Tween` eased `rotation.x` / `rotation.z` by `±PI/2`).
   - **`BroadcastHUD` (`CanvasLayer` / `Control`):**
     - **Left Dashed Callout Frame:** Minimalist geometric contestant silhouette + speech-callout arrow ribbon (`↓ → ←`).
@@ -40,7 +40,7 @@ Rules for agents: `AGENTS.md`. Visual & Godot 4.6 3D/UI spec: `DESIGN.md`. Sessi
 ### 3.1 Board & Fleet Setup
 - **$7 \times 7$ Monolith Grid (49 slabs):** Balanced pseudo-random Rock, Paper, Scissors slabs + **5 Gold Diamond (`⋄`) Challenge Cells** (`B2, C3, D4, E5, F6`) with a **3-turn recharge cooldown** after firing.
 - **Fleets:** Crimson (`R1, R2, R3` at `A1, A2, A3`) vs. Cobalt (`B1, B2, B3` at `G7, G6, G5`) — aligned along opposite home ranks so all 3 fleet cubes have open lanes on Turn 1.
-- **Cube Faces:** Every cube carries **2 Rock (Lime `#7CCF35`), 2 Paper (Amber `#F4B41A`), 2 Scissors (Coral `#E53935`)** faces in Memorize/Reveal view (matching the *University War* reference cube). Once `LOCKDOWN` starts, faces switch to **masked obsidian/team trim** so orientation must be tracked in your head (with an optional *Cadet Practice* toggle to leave faces visible while learning).
+- **Cube Faces:** Every cube carries **2 Rock, 2 Paper, 2 Scissors** faces in Memorize/Reveal view, each with its glyph and its own pencil pattern (Rock stipple, Paper ruled lines, Scissors dashed cut line; `DESIGN.md` §3). Once `LOCKDOWN` starts, faces switch to a **team-ink ballpoint scribble** so orientation must be tracked in your head (with an optional *Cadet Practice* toggle to leave faces visible while learning).
 
 ### 3.2 Exact 3D Cube Rotation Cycles
 Tracked in pure `DiceState` (`top, bottom, north, south, east, west`):
@@ -108,7 +108,7 @@ Tracked in pure `DiceState` (`top, bottom, north, south, east, west`):
   - Scaffold `project.godot` (Godot 4.6, `gl_compatibility`), `DiceState`, `BoardState`, `PathValidator`, `PerkSystem`, `MatchState`, and `tests/run_tests.gd`.
   - **Done when:** `Godot_v4.6-stable_win64_console.exe --headless -s res://tests/run_tests.gd` passes 100% of rotation, path-blocking, non-commutativity, and scoring assertions.
 - **M2. 3D Perspective Studio Arena & Edge-Pivot Cube Rolling.**
-  - Build `Arena3D.tscn` (`Camera3D` perspective `fov = 34°`, 49 beveled obsidian slabs, SVG RPS decals, raycast tile picking) + `CubeRig3D.tscn` (edge-hinge 90° roll tween) + `BroadcastHUD.tscn` (dashed contestant callout, speech-bubble arrow ribbon, `출발 / ROLL` pedestal).
+  - Build `Arena3D.tscn` (`Camera3D` perspective `fov = 34°`, 49 slate slabs, chalk RPS decals, raycast tile picking) + `CubeRig3D.tscn` (edge-hinge 90° roll tween) + `BroadcastHUD.tscn` (dashed contestant callout, speech-bubble arrow ribbon, `출발 / ROLL` pedestal).
   - **Done when:** A full round plays smoothly in 3D perspective with keyboard and mouse step queuing, physical cube rolling, and bottom-face reveal.
 - **M3. Interactive 3D Net Fold Lab & 15s Challenge Keypad.**
   - Build Memorize Phase 3D folding cross-net (`0%` flat net ↔ `100%` sealed 3D cube) + anchor markers + `ChallengeBank` + 15s Keypad Lockdown overlay + 5 Perks.

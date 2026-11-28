@@ -17,8 +17,6 @@ var _path_markers_root: Node3D
 
 var _slab_shader_mats: Array[ShaderMaterial] = []
 var _slab_icon_mats: Array[ShaderMaterial] = []
-var _challenge_badges: Dictionary = {} # Vector2i -> MeshInstance3D
-var _challenge_mats: Dictionary = {} # Vector2i -> StandardMaterial3D
 var _waypoint_labels: Array[Label3D] = []
 
 var _fleet_rigs: Array = [[], []]
@@ -32,7 +30,7 @@ func _ready() -> void:
 		DiceState.Symbol.PAPER: load("res://assets/icons/rps_paper.svg"),
 		DiceState.Symbol.SCISSORS: load("res://assets/icons/rps_scissors.svg"),
 	}
-	_slab_shader = load("res://assets/shaders/obsidian_slab.gdshader")
+	_slab_shader = load("res://assets/shaders/slate_slab.gdshader")
 	_setup_studio_environment()
 	_build_monolith_grid()
 	_build_fleet_rigs()
@@ -46,35 +44,37 @@ func _setup_studio_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#CFD4DD")
+	env.background_color = UWPalette.DESK_PAPER
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#E4E7EC")
-	env.ambient_light_energy = 0.22
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.95
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.2
+	# Linear: the pencil shaders already draw their own tone; a filmic curve would grey the paper.
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-40.0, -50.0, 0.0) # low front-left key so shadows rake visibly
 	sun.light_energy = 0.85
-	sun.light_color = Color("#FFF4E6")
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.6
+	sun.shadow_blur = 1.0
 	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
 
-	# Textured cast-concrete studio floor directly beneath all 49 obsidian blocks (Ref Image 1)
+	# Graph-paper exam desk; its cast shadows are pencil-hatched (pencil_hatch.gdshaderinc)
 	var floor_mesh := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(28.0, 22.0)
 	floor_mesh.mesh = pm
 	floor_mesh.position = Vector3(0.0, -SLAB_HEIGHT, -0.4)
-	var concrete_mat := ShaderMaterial.new()
-	concrete_mat.shader = load("res://assets/shaders/studio_concrete.gdshader")
-	concrete_mat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
-	concrete_mat.set_shader_parameter("fine_noise", UWPalette.get_fine_noise())
-	floor_mesh.material_override = concrete_mat
+	var desk_mat := ShaderMaterial.new()
+	desk_mat.shader = load("res://assets/shaders/paper_desk.gdshader")
+	desk_mat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
+	desk_mat.set_shader_parameter("fine_noise", UWPalette.get_fine_noise())
+	desk_mat.set_shader_parameter("cell", CELL_STEP)
+	desk_mat.set_shader_parameter("paper", UWPalette.DESK_PAPER)
+	desk_mat.set_shader_parameter("rule", UWPalette.GRAPH_RULE)
+	floor_mesh.material_override = desk_mat
 	add_child(floor_mesh)
 
 	# Pitched 3D Perspective Studio Camera
@@ -101,7 +101,7 @@ func _build_monolith_grid() -> void:
 
 	var fine_tex := UWPalette.get_fine_noise()
 	var skirt_mat := StandardMaterial3D.new()
-	skirt_mat.albedo_color = UWPalette.SLAB_SIDE.lightened(0.06)
+	skirt_mat.albedo_color = UWPalette.SLAB_SIDE
 	skirt_mat.roughness = 0.9
 
 	for r in range(BoardState.SIZE):
@@ -113,7 +113,7 @@ func _build_monolith_grid() -> void:
 			slab_holder.position = wpos
 			_slabs_root.add_child(slab_holder)
 
-			# Extruded matte obsidian side skirt
+			# Slate side skirt
 			var base_block := MeshInstance3D.new()
 			var b_mesh := BoxMesh.new()
 			b_mesh.size = Vector3(SLAB_SIZE, SLAB_HEIGHT, SLAB_SIZE)
@@ -122,7 +122,7 @@ func _build_monolith_grid() -> void:
 			base_block.material_override = skirt_mat
 			slab_holder.add_child(base_block)
 
-			# Machined chamfered obsidian top cap (procedural grain + 45° bevel shader)
+			# Slate top: dust, eraser wipes, and the chalk marks for each slab state
 			var top_cap := MeshInstance3D.new()
 			var t_q := QuadMesh.new()
 			t_q.size = Vector2(SLAB_SIZE, SLAB_SIZE)
@@ -132,44 +132,27 @@ func _build_monolith_grid() -> void:
 			var smat := ShaderMaterial.new()
 			smat.shader = _slab_shader
 			smat.set_shader_parameter("fine_noise", fine_tex)
+			smat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
 			top_cap.material_override = smat
 			slab_holder.add_child(top_cap)
 			_slab_shader_mats.append(smat)
 
-			# Crisp white anatomical RPS hand silhouette
+			# RPS glyph in worn white chalk
 			var icon_decal := MeshInstance3D.new()
 			var i_q := QuadMesh.new()
 			i_q.size = Vector2(ICON_QUAD_SIZE, ICON_QUAD_SIZE)
 			icon_decal.mesh = i_q
 			icon_decal.position = Vector3(0.0, 0.004, 0.0)
 			icon_decal.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-			# Lit, scuffed chalk paint so the glyphs sit in the same light as the stone.
 			var icon_mat := ShaderMaterial.new()
 			icon_mat.shader = WORN_DECAL
 			icon_mat.set_shader_parameter("fine_noise", fine_tex)
 			icon_mat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
-			icon_mat.set_shader_parameter("tint", UWPalette.ICON_CHALK.darkened(0.06))
+			icon_mat.set_shader_parameter("tint", UWPalette.ICON_CHALK)
 			icon_mat.set_shader_parameter("seed", Vector2(c * 0.31, r * 0.47))
 			icon_decal.material_override = icon_mat
 			slab_holder.add_child(icon_decal)
 			_slab_icon_mats.append(icon_mat)
-
-			# Brushed champagne-gold diamond (⋄) inlay on Challenge Cells
-			var diamond := MeshInstance3D.new()
-			var dq := QuadMesh.new()
-			dq.size = Vector2(0.13, 0.13)
-			diamond.mesh = dq
-			diamond.position = Vector3(0.32, 0.006, -0.32)
-			diamond.rotation_degrees = Vector3(-90.0, 45.0, 0.0)
-			var dmat := StandardMaterial3D.new()
-			dmat.albedo_color = UWPalette.CHALLENGE_GOLD
-			dmat.metallic = 0.3 # mostly paint: full metal went dark bronze under low ambient
-			dmat.roughness = 0.45
-			diamond.material_override = dmat
-			diamond.visible = false
-			slab_holder.add_child(diamond)
-			_challenge_badges[gp] = diamond
-			_challenge_mats[gp] = dmat
 
 
 func _build_fleet_rigs() -> void:
@@ -243,46 +226,40 @@ func refresh_board_overlays(match_state: MatchState, p0_reveal: bool, p1_reveal:
 			var is_chal := match_state.board.is_challenge_cell(gp)
 			var is_charged := match_state.board.is_challenge_charged(gp)
 
-			var badge: MeshInstance3D = _challenge_badges[gp]
-			var bmat: StandardMaterial3D = _challenge_mats[gp]
-			badge.visible = is_chal
-			if is_chal:
-				bmat.albedo_color = UWPalette.CHALLENGE_GOLD if is_charged else UWPalette.CHALLENGE_GOLD_DIM
-
 			if path_cells.has(gp):
 				smat.set_shader_parameter("state_mode", 3)
-				smat.set_shader_parameter("accent_color", UWPalette.PATH_ROSE)
+				smat.set_shader_parameter("accent_color", UWPalette.team_chalk(match_state.active_player))
 			elif legal_cells.has(gp):
 				smat.set_shader_parameter("state_mode", 2)
-				smat.set_shader_parameter("accent_color", UWPalette.LEGAL_MINT)
+				smat.set_shader_parameter("accent_color", UWPalette.ICON_CHALK)
 			elif is_chal:
 				smat.set_shader_parameter("state_mode", 1 if is_charged else 4)
 				smat.set_shader_parameter("accent_color", UWPalette.CHALLENGE_GOLD)
 			else:
 				smat.set_shader_parameter("state_mode", 0)
 
-	_rebuild_waypoint_markers(path_cells)
+	_rebuild_waypoint_markers(path_cells, UWPalette.team_chalk(match_state.active_player))
 
 
-func _rebuild_waypoint_markers(path_cells: Array[Vector2i]) -> void:
+func _rebuild_waypoint_markers(path_cells: Array[Vector2i], chalk: Color) -> void:
 	for lbl in _waypoint_labels:
 		lbl.queue_free()
 	_waypoint_labels.clear()
 
-	var mono := UWPalette.font_mono()
+	var hand := UWPalette.font_hand()
 	for i in range(path_cells.size()):
 		var gp := path_cells[i]
 		var wpos := grid_to_world(gp)
 		var lbl := Label3D.new()
-		lbl.font = mono
+		lbl.font = hand # step numbers are chalked on by the player
 		lbl.text = str(i + 1)
 		lbl.position = Vector3(wpos.x - 0.31, 0.012, wpos.z - 0.30)
 		lbl.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 		lbl.pixel_size = 0.0038
-		lbl.font_size = 44
-		lbl.outline_size = 6
-		lbl.modulate = Color("#FFE4E8")
-		lbl.outline_modulate = UWPalette.INK_PRIMARY
+		lbl.font_size = 56
+		lbl.outline_size = 8
+		lbl.modulate = chalk
+		lbl.outline_modulate = UWPalette.SLAB_TOP
 		_path_markers_root.add_child(lbl)
 		_waypoint_labels.append(lbl)
 
@@ -302,11 +279,11 @@ func flash_landing_slab(gp: Vector2i, delta: int) -> void:
 		return
 	var idx := gp.y * BoardState.SIZE + gp.x
 	var smat: ShaderMaterial = _slab_shader_mats[idx]
-	var flash_col := UWPalette.PAPER_WHITE
+	var flash_col := UWPalette.ICON_CHALK.darkened(0.45) # draw
 	if delta > 0:
-		flash_col = UWPalette.LEGAL_MINT
+		flash_col = UWPalette.ICON_CHALK
 	elif delta < 0:
-		flash_col = UWPalette.FLEET_CRIMSON
+		flash_col = UWPalette.FLEET_CRIMSON_CHALK
 	smat.set_shader_parameter("state_mode", 3)
 	smat.set_shader_parameter("accent_color", flash_col)
 

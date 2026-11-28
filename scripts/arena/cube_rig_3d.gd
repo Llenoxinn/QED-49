@@ -24,6 +24,8 @@ var _core_mesh: MeshInstance3D
 var _core_mat: StandardMaterial3D
 var _select_brackets: Node3D
 var _pip_nodes: Array[MeshInstance3D] = []
+var _pip_mat: StandardMaterial3D
+var _bracket_mat: StandardMaterial3D
 
 var _face_mats: Dictionary = {} # key -> ShaderMaterial
 var _icon_mats: Dictionary = {} # key -> ShaderMaterial
@@ -38,7 +40,7 @@ func _ready() -> void:
 		DiceState.Symbol.PAPER: load("res://assets/icons/rps_paper.svg"),
 		DiceState.Symbol.SCISSORS: load("res://assets/icons/rps_scissors.svg"),
 	}
-	_face_shader = load("res://assets/shaders/studio_cube_face.gdshader")
+	_face_shader = load("res://assets/shaders/plaster_cube_face.gdshader")
 	_build_rig()
 	_refresh_visuals()
 
@@ -98,9 +100,9 @@ func _build_rig() -> void:
 	box.size = Vector3(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE)
 	_core_mesh.mesh = box
 	_core_mat = StandardMaterial3D.new()
-	_core_mat.albedo_color = Color("#1A1C20")
-	_core_mat.metallic = 0.6
-	_core_mat.roughness = 0.45
+	# Graphite body: the gaps between face panels read as the cube's inked outline.
+	_core_mat.albedo_color = UWPalette.INK_PRIMARY
+	_core_mat.roughness = 1.0
 	_core_mesh.material_override = _core_mat
 	_cube_body.add_child(_core_mesh)
 
@@ -126,7 +128,6 @@ func _build_rig() -> void:
 		var smat := ShaderMaterial.new()
 		smat.shader = _face_shader
 		smat.set_shader_parameter("fine_noise", fine_tex)
-		smat.set_shader_parameter("coarse_noise", UWPalette.get_coarse_noise())
 		# Seed from name+face (name is set before add_child) so every face wears differently.
 		var face_seed := Vector2(float(hash(String(name) + key) % 997) / 97.0, float(hash(key) % 991) / 89.0)
 		smat.set_shader_parameter("seed", face_seed)
@@ -152,9 +153,9 @@ func _build_rig() -> void:
 
 	# Minimalist tactile unit pips (•, ••, •••) inlaid near top-back edge — zero ugly Label3D text!
 	_pip_nodes.clear()
-	var pip_mat := StandardMaterial3D.new()
-	pip_mat.albedo_color = Color(0.98, 0.99, 1.0, 0.92)
-	pip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_pip_mat = StandardMaterial3D.new()
+	_pip_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var pip_mat := _pip_mat
 	for i in range(3):
 		var pip := MeshInstance3D.new()
 		var pq := QuadMesh.new()
@@ -167,9 +168,9 @@ func _build_rig() -> void:
 
 	# Precision 4-corner white broadcast reticle on the slab around the selected cube
 	_select_brackets = Node3D.new()
-	var b_mat := StandardMaterial3D.new()
-	b_mat.albedo_color = UWPalette.PAPER_WHITE
-	b_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_bracket_mat = StandardMaterial3D.new()
+	_bracket_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var b_mat := _bracket_mat
 	var offsets := [
 		Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)
 	]
@@ -236,7 +237,6 @@ func _refresh_visuals() -> void:
 		"east": visual_state.east,
 		"west": visual_state.west,
 	}
-	var blind_fill := UWPalette.FLEET_CRIMSON if player_idx == 0 else UWPalette.FLEET_COBALT
 
 	for key in map.keys():
 		var sym: int = map[key]
@@ -244,12 +244,19 @@ func _refresh_visuals() -> void:
 		var imat: ShaderMaterial = _icon_mats[key]
 		var imesh: MeshInstance3D = _icon_meshes[key]
 		if reveal_faces:
-			smat.set_shader_parameter("face_color", UWPalette.face_color(sym))
+			smat.set_shader_parameter("face_color", UWPalette.face_pencil(sym))
+			smat.set_shader_parameter("pattern", UWPalette.face_pattern(sym))
 			imat.set_shader_parameter("icon_tex", _rps_textures[sym])
 			imesh.visible = true
 		else:
-			smat.set_shader_parameter("face_color", blind_fill)
+			smat.set_shader_parameter("face_color", UWPalette.team_ink(player_idx))
+			smat.set_shader_parameter("pattern", UWPalette.FacePattern.BLIND_SCRIBBLE)
 			imesh.visible = false
+
+	# Pips are graphite on plaster, paper-white on a blind (inked) top face.
+	_pip_mat.albedo_color = UWPalette.INK_PRIMARY if reveal_faces else UWPalette.PAPER_WHITE
+	# Selection brackets are chalked on the slate in the team's colour (white chalk = legal steps).
+	_bracket_mat.albedo_color = UWPalette.team_chalk(player_idx)
 
 	# Position subtle unit index pips (1, 2, or 3 dots) cleanly along the top-north rim
 	var count := die_idx + 1

@@ -1,7 +1,0 @@
-SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
------------------------------------------------------------
-Bundled Fonts in res://assets/fonts/:
-1. Archivo-Bold.ttf — Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo), licensed under the SIL Open Font License, Version 1.1.
-2. JetBrainsMono-Bold.ttf — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono), licensed under the SIL Open Font License, Version 1.1.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the standard conditions of the SIL Open Font License v1.1 (http://scripts.sil.org/OFL).

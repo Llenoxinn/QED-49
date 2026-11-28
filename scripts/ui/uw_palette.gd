@@ -1,42 +1,40 @@
 class_name UWPalette
 extends RefCounted
 
-# Studio & Monolith Tokens (Calibrated Matte Studio Physicality)
-const STUDIO_PLASTER := Color("#E5E8EE")
-const STUDIO_FLOOR := Color("#DFE3EA")
-const INK_PRIMARY := Color("#12151C")
-const INK_TECHNICAL := Color("#4A5162")
-const PAPER_WHITE := Color("#FAFBFD")
+# Q.E.D. exam-paper art direction (DESIGN.md §2): a slate puzzle board on a
+# graph-paper exam desk, graphite and pen ink on paper, chalk on slate.
 
-const SLAB_TOP := Color("#13161E")
-const SLAB_HOVER := Color("#1E2330")
-const SLAB_SIDE := Color("#080A0E")
-const SLAB_RIM := Color("#282E3D")
-const ICON_CHALK := Color("#F4F6FA")
+# Paper & graphite (desk, HUD answer sheet)
+const DESK_PAPER := Color("#E9ECE6") # graph-paper desk, window clear colour
+const GRAPH_RULE := Color("#AFC0D3") # graph-paper rules
+const PAPER_WHITE := Color("#F5F6F2") # answer-sheet cards
+const INK_PRIMARY := Color("#2E3237") # graphite: text, rules, cube outlines, glyph ink
+const INK_TECHNICAL := Color("#5E636B") # light graphite: secondary text (5.7:1 on PAPER_WHITE)
 
-# Calibrated University War Lacquered Studio Cube Colors (Rich, Non-Neon)
-const FACE_ROCK := Color("#6EC028")
-const FACE_PAPER := Color("#E6A817")
-const FACE_SCISSORS := Color("#D83728")
+# Slate board & chalk
+const SLAB_TOP := Color("#27332E")
+const SLAB_SIDE := Color("#1B2420")
+const ICON_CHALK := Color("#E6E9E1") # white chalk: RPS glyphs, legal-step marks
+const CHALLENGE_GOLD := Color("#E8C95A") # yellow chalk: Challenge cells only
 
-# Anodized Blind-Mode Fleet Finishes
-const FLEET_CRIMSON := Color("#B81D3A")
-const FLEET_CRIMSON_DARK := Color("#881329")
-const FLEET_COBALT := Color("#1E47A8")
-const FLEET_COBALT_DARK := Color("#173278")
+# Plaster cubes; each symbol also gets its own pencil pattern so faces never rely on colour.
+const PLASTER := Color("#EEEDE6")
+const PENCIL_ROCK := Color("#4F6278") # stipple
+const PENCIL_PAPER := Color("#6E95BC") # ruled lines
+const PENCIL_SCISSORS := Color("#B8432F") # dashed cut line
+enum FacePattern { ROCK_STIPPLE = 0, PAPER_RULED = 1, SCISSORS_CUT = 2, BLIND_SCRIBBLE = 3 }
 
-# Brushed Champagne Gold & Surgical Broadcast Accents
-const CHALLENGE_GOLD := Color("#D4A024")
-const CHALLENGE_GOLD_DIM := Color("#785C1A")
-const LEGAL_MINT := Color("#18A96B")
-const LEGAL_SLAB_FILL := Color("#11261F")
-const PATH_SLAB_FILL := Color("#2B131C")
-const PATH_ROSE := Color("#E11D48")
+# Team inks (paper) and their chalk versions (slate)
+const FLEET_CRIMSON := Color("#C8372A") # 4.9:1 on PAPER_WHITE
+const FLEET_COBALT := Color("#2849A0")
+const FLEET_CRIMSON_CHALK := Color("#EE8A78")
+const FLEET_COBALT_CHALK := Color("#93B3EC")
 
 static var _cached_fine_noise: ImageTexture = null
 static var _cached_coarse_noise: ImageTexture = null
-static var _font_display: Font = null
-static var _font_mono: Font = null
+static var _font_print: Font = null
+static var _font_print_bold: Font = null
+static var _font_hand: Font = null
 
 
 static func get_fine_noise() -> ImageTexture:
@@ -66,28 +64,52 @@ static func get_coarse_noise() -> ImageTexture:
 	return _cached_coarse_noise
 
 
-static func font_display() -> Font:
-	if _font_display == null:
-		_font_display = load("res://assets/fonts/Archivo-Bold.ttf")
-	return _font_display
+## Printed exam type (명조 serif): questions, labels, keys.
+static func font_print() -> Font:
+	if _font_print == null:
+		_font_print = load("res://assets/fonts/QEDMyeongjo-Regular.ttf")
+	return _font_print
 
 
-static func font_mono() -> Font:
-	if _font_mono == null:
-		_font_mono = load("res://assets/fonts/JetBrainsMono-Bold.ttf")
-	return _font_mono
+static func font_print_bold() -> Font:
+	if _font_print_bold == null:
+		_font_print_bold = load("res://assets/fonts/QEDMyeongjo-Bold.ttf")
+	return _font_print_bold
 
 
-static func face_color(sym: int) -> Color:
+## Handwriting: what the players and the grader write (names, scores, margin notes).
+static func font_hand() -> Font:
+	if _font_hand == null:
+		_font_hand = load("res://assets/fonts/QEDHand-Bold.ttf")
+	return _font_hand
+
+
+static func team_ink(p: int) -> Color:
+	return FLEET_CRIMSON if p == 0 else FLEET_COBALT
+
+
+static func team_chalk(p: int) -> Color:
+	return FLEET_CRIMSON_CHALK if p == 0 else FLEET_COBALT_CHALK
+
+
+static func face_pencil(sym: int) -> Color:
 	match sym:
 		DiceState.Symbol.ROCK:
-			return FACE_ROCK
+			return PENCIL_ROCK
 		DiceState.Symbol.PAPER:
-			return FACE_PAPER
-		DiceState.Symbol.SCISSORS:
-			return FACE_SCISSORS
+			return PENCIL_PAPER
 		_:
-			return STUDIO_PLASTER
+			return PENCIL_SCISSORS
+
+
+static func face_pattern(sym: int) -> int:
+	match sym:
+		DiceState.Symbol.ROCK:
+			return FacePattern.ROCK_STIPPLE
+		DiceState.Symbol.PAPER:
+			return FacePattern.PAPER_RULED
+		_:
+			return FacePattern.SCISSORS_CUT
 
 
 static func make_box(

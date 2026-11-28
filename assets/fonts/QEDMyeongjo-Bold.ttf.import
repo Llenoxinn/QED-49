@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://holyivvjolii"
-path="res://.godot/imported/Archivo-Bold.ttf-40e2a4b1121fee1d3acf193c7ab36b0c.fontdata"
+uid="uid://b3u8ig2qovks7"
+path="res://.godot/imported/QEDMyeongjo-Bold.ttf-014a7739b9f2dcce3260a79044a36eec.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Archivo-Bold.ttf"
-dest_files=["res://.godot/imported/Archivo-Bold.ttf-40e2a4b1121fee1d3acf193c7ab36b0c.fontdata"]
+source_file="res://assets/fonts/QEDMyeongjo-Bold.ttf"
+dest_files=["res://.godot/imported/QEDMyeongjo-Bold.ttf-014a7739b9f2dcce3260a79044a36eec.fontdata"]
 
 [params]
 
