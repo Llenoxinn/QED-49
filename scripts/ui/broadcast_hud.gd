@@ -21,6 +21,7 @@ signal timer_urgent_tick()
 signal roll_ready_stamped()
 signal tally_drawn()
 signal net_fold_toggled()
+signal keypad_pressed()
 
 # The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
 # handwriting for what the players and the grader write on it.
@@ -290,6 +291,8 @@ var _cutin_tw: Tween
 var _memorize_lab: MemorizeLab3D
 var _lab_key := ""
 var _lab_round := -1
+var _challenge_keypad: ChallengeKeypad
+var _keypad_open: bool = false
 var _question_card: PanelContainer
 var _question_body: VBoxContainer
 var _prev_card_phase: int = -1
@@ -463,6 +466,12 @@ func _build_hud() -> void:
 	_memorize_lab.visible = false
 	_memorize_lab.fold_toggled.connect(func() -> void: net_fold_toggled.emit())
 	left.add_child(_memorize_lab)
+	_challenge_keypad = ChallengeKeypad.new()
+	_challenge_keypad.visible = false
+	_challenge_keypad.submitted.connect(func(ok: bool) -> void: challenge_test_resolved.emit(ok))
+	_challenge_keypad.key_pressed.connect(func() -> void: keypad_pressed.emit())
+	_challenge_keypad.urgent_tick.connect(func() -> void: timer_urgent_tick.emit())
+	left.add_child(_challenge_keypad)
 	_spacer(left)
 	_question_card = _build_question_card()
 	left.add_child(_question_card)
@@ -829,6 +838,8 @@ func set_reduced_motion(val: bool) -> void:
 	reduced_motion = val
 	if _memorize_lab != null:
 		_memorize_lab.set_reduced_motion(val)
+	if _challenge_keypad != null:
+		_challenge_keypad.reduced_motion = val
 
 
 func toggle_net_fold() -> bool:
@@ -947,7 +958,29 @@ func refresh_all(
 	_sound_btn.text = tr("Sound: on (M)") if sound_enabled else tr("Sound: off (M)")
 
 	_refresh_memorize_lab(match_state, vs_bot)
+	_refresh_challenge_keypad(match_state, bot_turn, is_animating)
 	_refresh_question_card(match_state, vs_bot, status_msg, is_animating)
+
+
+func _refresh_challenge_keypad(ms: MatchState, bot_turn: bool, is_animating: bool) -> void:
+	if _challenge_keypad == null:
+		return
+	var show_kp := (ms.phase == MatchState.Phase.CHALLENGE_LOCKDOWN) and not bot_turn and not is_animating
+	if show_kp and not _keypad_open:
+		_keypad_open = true
+		_question_card.visible = false
+		_challenge_keypad.open_challenge(
+			ms.active_challenge,
+			str(ms.round_operator.get("formula", "")),
+			ms.is_operator_visible(),
+			reduced_motion
+		)
+	elif not show_kp and _keypad_open:
+		_keypad_open = false
+		_challenge_keypad.close_challenge()
+		_question_card.visible = true
+	elif not show_kp:
+		_question_card.visible = true
 
 
 func _refresh_memorize_lab(ms: MatchState, vs_bot: bool) -> void:
@@ -1268,10 +1301,7 @@ func _refresh_question_card(ms: MatchState, vs_bot: bool, status_msg: String, is
 			_phase_body.text = status_msg if status_msg != "" else tr("Queue exactly %d steps, then press 출발.") % ms.required_steps
 		MatchState.Phase.CHALLENGE_LOCKDOWN:
 			_phase_title.text = tr("Challenge cell.")
-			_phase_body.text = tr("The 15-second maths keypad isn't built yet. Until it is, choose the outcome:")
-			if not bot_turn:
-				actions.append([tr("Solved: gain a perk"), func() -> void: challenge_test_resolved.emit(true), true])
-				actions.append([tr("Missed: opponent gains it"), func() -> void: challenge_test_resolved.emit(false), false])
+			_phase_body.text = ""
 		MatchState.Phase.REACTION_WINDOW:
 			_phase_title.text = tr("Landing reaction.")
 			_phase_body.text = tr("Shield the result, or tip the cube 90° with Pivot, before the score locks.")

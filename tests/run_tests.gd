@@ -303,6 +303,17 @@ func _test_m2_arena_scene_wiring() -> void:
 	match_node._on_undo_requested()
 	_expect(match_node.match_state.queued_dirs.is_empty(), "Undo clears queued step cleanly")
 
+	# Verify ChallengeLockdown opens ChallengeKeypad and hides QuestionCard
+	match_node.match_state.required_steps = 3
+	match_node.match_state.select_die(1)
+	var to_c3: Array[Vector2i] = [DiceState.DIR_SOUTH, DiceState.DIR_SOUTH, DiceState.DIR_EAST]
+	match_node.match_state.commit_move(to_c3)
+	match_node._refresh_ui()
+	_expect(match_node.hud._challenge_keypad.visible and not match_node.hud._question_card.visible, "CHALLENGE_LOCKDOWN shows ChallengeKeypad and hides question card")
+	match_node.match_state.resolve_challenge(true)
+	match_node._refresh_ui()
+	_expect(not match_node.hud._challenge_keypad.visible and match_node.hud._question_card.visible and match_node.match_state.perks[0].size() == 1, "Resolving ChallengeKeypad closes keypad and grants perk")
+
 	_test_motion_and_reduced_motion(match_node)
 	match_node.free()
 

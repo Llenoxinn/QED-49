@@ -26,9 +26,6 @@ Lock in (Space),Lock in (Space),확정 (Space),確定 (Space)
 %s to move.,%s to move.,%s 차례.,%sの番。
 "Queue exactly %d steps, then press 출발.","Queue exactly %d steps, then press 출발.",정확히 %d칸을 입력한 뒤 출발을 누르세요.,ちょうど%dマス入力して、출발を押そう。
 Challenge cell.,Challenge cell.,도전 칸.,チャレンジマス。
-"The 15-second maths keypad isn't built yet. Until it is, choose the outcome:","The 15-second maths keypad isn't built yet. Until it is, choose the outcome:",15초 수학 키패드는 아직 없습니다. 그때까지는 결과를 고르세요:,15秒の数学キーパッドは未実装です。それまでは結果を選んでください:
-Solved: gain a perk,Solved: gain a perk,정답: 특전 획득,正解: パーク獲得
-Missed: opponent gains it,Missed: opponent gains it,오답: 상대가 획득,不正解: 相手が獲得
 Landing reaction.,Landing reaction.,착지 반응.,着地リアクション。
 "Shield the result, or tip the cube 90° with Pivot, before the score locks.","Shield the result, or tip the cube 90° with Pivot, before the score locks.","점수가 확정되기 전에 실드로 결과를 막거나, 피벗으로 큐브를 90° 기울이세요.",スコア確定前に、シールドで結果を守るか、ピボットでキューブを90°倒そう。
 Use Shield,Use Shield,실드 사용,シールドを使う

@@ -91,6 +91,7 @@ func _wire_signals() -> void:
 	hud.tally_drawn.connect(func() -> void: sound_bank.play_tally_scratch())
 	hud.timer_urgent_tick.connect(func() -> void: sound_bank.play_timer_tick(true))
 	hud.net_fold_toggled.connect(func() -> void: sound_bank.play_paper_flip())
+	hud.keypad_pressed.connect(func() -> void: sound_bank.play_keypad_press())
 
 
 func _process(delta: float) -> void:
@@ -119,6 +120,9 @@ func _process(delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _is_animating or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+
+	if match_state != null and match_state.phase == MatchState.Phase.CHALLENGE_LOCKDOWN:
 		return
 
 	if event.keycode == KEY_TAB:
@@ -299,6 +303,7 @@ func _on_skip_reaction() -> void:
 func _on_challenge_resolved(correct: bool) -> void:
 	if _is_animating or match_state.phase != MatchState.Phase.CHALLENGE_LOCKDOWN:
 		return
+	sound_bank.play_result(1 if correct else -1)
 	match_state.resolve_challenge(correct)
 	_after_turn_resolved()
 
