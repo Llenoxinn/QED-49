@@ -17,6 +17,8 @@ signal restart_match_requested()
 signal language_requested()
 signal toggle_reduced_motion_requested()
 signal timer_urgent_tick()
+signal roll_ready_stamped()
+signal tally_drawn()
 
 # The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
 # handwriting for what the players and the grader write on it.
@@ -884,8 +886,10 @@ func refresh_all(
 		_chulbal_rect.modulate = UWPalette.PAPER_WHITE
 		_roll_sub_lbl.text = tr("Roll (Enter)")
 		_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.PAPER_WHITE)
-		if not _prev_ready_to_roll and not reduced_motion:
-			_punch_control(_roll_btn, 1.08, 0.14)
+		if not _prev_ready_to_roll:
+			roll_ready_stamped.emit()
+			if not reduced_motion:
+				_punch_control(_roll_btn, 1.08, 0.14)
 	else:
 		_paint_key(_roll_btn, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
 		_roll_btn.add_theme_stylebox_override("disabled", _roll_btn.get_theme_stylebox("normal"))
@@ -983,8 +987,11 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 
 	var score: int = ms.scores[t]
 	_score_lbls[t].text = "%+d" % score
-	if _prev_scores[t] != -999 and score != _prev_scores[t] and ms.phase != MatchState.Phase.MEMORIZE and not reduced_motion:
-		_punch_control(_score_lbls[t], 1.28, 0.18)
+	if _prev_scores[t] != -999 and score != _prev_scores[t] and ms.phase != MatchState.Phase.MEMORIZE:
+		if score > _prev_scores[t]:
+			tally_drawn.emit()
+		if not reduced_motion:
+			_punch_control(_score_lbls[t], 1.28, 0.18)
 	_prev_scores[t] = score
 	_tallies[t].set_state(score, col, reduced_motion)
 	var boxes: Array[TickBox] = _round_boxes[t]

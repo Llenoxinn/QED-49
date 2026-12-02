@@ -85,6 +85,9 @@ func _wire_signals() -> void:
 	hud.restart_match_requested.connect(func() -> void: start_new_match(0))
 	hud.language_requested.connect(_on_language_requested)
 	hud.toggle_reduced_motion_requested.connect(_on_toggle_reduced_motion)
+	hud.roll_ready_stamped.connect(func() -> void: sound_bank.play_stamp_thump())
+	hud.tally_drawn.connect(func() -> void: sound_bank.play_tally_scratch())
+	hud.timer_urgent_tick.connect(func() -> void: sound_bank.play_timer_tick(true))
 
 
 func _process(delta: float) -> void:
@@ -367,6 +370,7 @@ func _on_match_won(winner_idx: int, _wins: Array[int]) -> void:
 
 func _queue_or_show_cutin(title: String, sub: String, accent: Color) -> void:
 	if _pending_reveal.is_empty():
+		sound_bank.play_round_fanfare()
 		hud.show_cutin(title, sub, accent)
 	else:
 		_pending_cutin = {"title": title, "sub": sub, "accent": accent}
@@ -377,6 +381,7 @@ func _play_pending_reveal() -> void:
 		return
 	var rev := _pending_reveal
 	_pending_reveal = {}
+	sound_bank.play_result(int(rev["delta"]))
 	hud.show_outcome_stamp(
 		int(rev["bottom_sym"]),
 		int(rev["tile_sym"]),
@@ -392,6 +397,7 @@ func _play_pending_reveal() -> void:
 	if not _pending_cutin.is_empty() and is_inside_tree():
 		var c := _pending_cutin
 		_pending_cutin = {}
+		sound_bank.play_round_fanfare()
 		hud.show_cutin(str(c["title"]), str(c["sub"]), c["accent"] as Color)
 
 
