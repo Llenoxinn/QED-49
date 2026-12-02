@@ -182,6 +182,7 @@ func _test_challenge_bank() -> void:
 func _test_match_state_and_perks() -> void:
 	var m := MatchState.create_new(1337, false)
 	_expect(m.phase == MatchState.Phase.MEMORIZE, "Starts in MEMORIZE phase")
+	_expect(not m.round_operator.is_empty() and m.is_operator_visible(), "Round 1 generates visible operator in Memorize")
 
 	# Round 1 uses 1 shared net across all 3 fleet dice (P10)
 	_expect(
@@ -192,11 +193,14 @@ func _test_match_state_and_perks() -> void:
 	m.finish_memorize()
 	_expect(m.phase == MatchState.Phase.SELECT_AND_PATH, "Transitions to SELECT_AND_PATH")
 	_expect(m.active_player == 0, "Player 0 starts Round 1")
+	_expect(m.is_operator_visible(), "Round 1 operator remains visible during play")
 
 	# Test clone isolation (P3)
 	var sim := m.clone()
 	sim.scores[0] = 99
+	sim.round_operator["c1"] = 999
 	_expect(m.scores[0] == 0, "MatchState.clone() isolates scores")
+	_expect(int(m.round_operator["c1"]) != 999, "MatchState.clone() isolates round_operator")
 
 	# Force a deterministic 3-step move onto Challenge Cell C3 = Vector2i(2, 2) from R2 at Vector2i(1, 0):
 	# Path: South (1,1) -> South (1,2) -> East (2,2) = 3 steps!
@@ -205,9 +209,11 @@ func _test_match_state_and_perks() -> void:
 	var to_c3: Array[Vector2i] = [DiceState.DIR_SOUTH, DiceState.DIR_SOUTH, DiceState.DIR_EAST]
 	_expect(m.commit_move(to_c3), "Commit 3-step path onto C3 challenge cell")
 	_expect(m.phase == MatchState.Phase.CHALLENGE_LOCKDOWN, "Landing on charged C3 enters CHALLENGE_LOCKDOWN")
+	_expect(not m.active_challenge.is_empty() and ChallengeBank.check_answer(m.active_challenge, str(m.active_challenge["answer"])), "Challenge cell generates deterministic ChallengeBank problem")
 
 	# Wrong answer gifts a perk to Player 1!
 	m.resolve_challenge(false)
+	_expect(m.active_challenge.is_empty(), "Resolving challenge clears active_challenge")
 	_expect(m.perks[0].is_empty() and m.perks[1].size() == 1, "Failed challenge gifts perk to opponent")
 	_expect(m.active_player == 1, "Turn passed to Player 1 after scoring")
 
@@ -249,9 +255,14 @@ func _test_match_state_and_perks() -> void:
 	m2.finalize_turn_scoring()
 	_expect(m2.phase == MatchState.Phase.ROUND_OVER and m2.round_wins[0] == 1, "Reaching +5 wins Round 1")
 
+	var r1_op_formula := str(m2.round_operator["formula"])
 	_expect(m2.advance_to_next_round() and m2.round_number == 2, "Advance to Round 2")
+	_expect(str(m2.round_operator["formula"]) == r1_op_formula and m2.is_operator_visible(), "Round 2 keeps R1 operator and shows during Memorize")
+	m2.finish_memorize()
+	_expect(not m2.is_operator_visible(), "Round 2 hides operator after Memorize")
 	m2.phase = MatchState.Phase.ROUND_OVER
 	_expect(m2.advance_to_next_round() and m2.round_number == 3, "Advance to Round 3")
+	_expect(not m2.round_operator.is_empty(), "Round 3 keeps valid operator")
 	# Round 3: D1 is Commander, D2 & D3 share Flanker net
 	_expect(m2.dice_states[0][1].equals(m2.dice_states[0][2]), "Round 3 flanker dice D2/D3 share net")
 

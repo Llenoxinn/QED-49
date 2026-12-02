@@ -69,6 +69,8 @@ var queued_dirs: Array[Vector2i] = []
 var pending_landing_pos: Vector2i = Vector2i.ZERO
 var last_round_winner: int = -1
 var match_winner: int = -1
+var round_operator: Dictionary = {}
+var active_challenge: Dictionary = {}
 
 
 static func create_new(seed_value: int = 0, p_elite_mode: bool = false) -> MatchState:
@@ -89,6 +91,10 @@ func get_round_config() -> Dictionary:
 	return ROUND_CONFIGS[idx]
 
 
+func is_operator_visible() -> bool:
+	return phase == Phase.MEMORIZE or bool(get_round_config()["op_shown"])
+
+
 func _setup_round(p_round: int) -> void:
 	round_number = p_round
 	var cfg := get_round_config()
@@ -97,6 +103,9 @@ func _setup_round(p_round: int) -> void:
 	ply_count = 0
 	last_round_winner = -1
 	next_turn_frozen = [false, false]
+	active_challenge = {}
+	if round_operator.is_empty() or p_round == 1 or p_round == 3 or p_round == 5:
+		round_operator = ChallengeBank.generate_round_operator(rng, p_round)
 
 	var p0_perks: Array[int] = []
 	var p1_perks: Array[int] = []
@@ -291,6 +300,7 @@ func commit_move(explicit_dirs: Array[Vector2i] = []) -> bool:
 	move_committed.emit(active_player, selected_die_idx, dirs_to_run, pending_landing_pos)
 
 	if board.trigger_challenge(pending_landing_pos):
+		active_challenge = ChallengeBank.generate_problem(rng, round_number, round_operator)
 		phase = Phase.CHALLENGE_LOCKDOWN
 		challenge_triggered.emit(active_player, pending_landing_pos)
 		return true
@@ -302,6 +312,7 @@ func commit_move(explicit_dirs: Array[Vector2i] = []) -> bool:
 func resolve_challenge(answered_correctly: bool) -> void:
 	if phase != Phase.CHALLENGE_LOCKDOWN:
 		return
+	active_challenge = {}
 	var recipient := active_player if answered_correctly else (1 - active_player)
 	var rec_perks: Array[int] = perks[recipient]
 	var granted := PerkSystem.grant_random_unheld(rec_perks, rng)
@@ -466,4 +477,6 @@ func clone() -> MatchState:
 	c.pending_landing_pos = pending_landing_pos
 	c.last_round_winner = last_round_winner
 	c.match_winner = match_winner
+	c.round_operator = round_operator.duplicate(true)
+	c.active_challenge = active_challenge.duplicate(true)
 	return c
