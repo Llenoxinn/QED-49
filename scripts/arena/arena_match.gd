@@ -334,7 +334,7 @@ func _on_round_won(winner_idx: int, _round_number: int, wins: Array[int]) -> voi
 	if match_state.phase == MatchState.Phase.MATCH_OVER:
 		return
 	var who := "Red" if winner_idx == 0 else "Blue"
-	hud.show_cutin(
+	_queue_or_show_cutin(
 		tr("%s wins the round.") % tr(who),
 		tr("Rounds so far: Red %d, Blue %d.") % [wins[0], wins[1]],
 		UWPalette.team_ink(winner_idx)
@@ -343,11 +343,18 @@ func _on_round_won(winner_idx: int, _round_number: int, wins: Array[int]) -> voi
 
 func _on_match_won(winner_idx: int, _wins: Array[int]) -> void:
 	var who := "Red" if winner_idx == 0 else "Blue"
-	hud.show_cutin(
+	_queue_or_show_cutin(
 		"Q.E.D. ■",
 		tr("%s wins the match.") % tr(who),
 		UWPalette.team_ink(winner_idx)
 	)
+
+
+func _queue_or_show_cutin(title: String, sub: String, accent: Color) -> void:
+	if _pending_reveal.is_empty():
+		hud.show_cutin(title, sub, accent)
+	else:
+		_pending_cutin = {"title": title, "sub": sub, "accent": accent}
 
 
 func _play_pending_reveal() -> void:
@@ -367,6 +374,10 @@ func _play_pending_reveal() -> void:
 		rev["pos"] as Vector2i,
 		int(rev["delta"])
 	)
+	if not _pending_cutin.is_empty() and is_inside_tree():
+		var c := _pending_cutin
+		_pending_cutin = {}
+		hud.show_cutin(str(c["title"]), str(c["sub"]), c["accent"] as Color)
 
 
 func _after_turn_resolved() -> void:
