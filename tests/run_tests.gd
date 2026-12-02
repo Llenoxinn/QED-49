@@ -10,6 +10,7 @@ func _initialize() -> void:
 	_test_dice_state()
 	_test_board_state()
 	_test_path_validator()
+	_test_challenge_bank()
 	_test_match_state_and_perks()
 	_test_m2_arena_scene_wiring()
 	await _test_sound_bank()
@@ -148,6 +149,34 @@ func _test_path_validator() -> void:
 	var boxed_occ: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1)]
 	_expect(not PathValidator.has_any_valid_path(Vector2i(0, 0), 3, boxed_occ), "Detect boxed-in corner deadlock")
 	_expect(PathValidator.has_any_valid_path(Vector2i(3, 3), 4, boxed_occ), "Open center has valid 4-step paths")
+
+
+func _test_challenge_bank() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4915
+	var all_int := true
+	var all_check := true
+	var saw_op := false
+	for r in range(1, 6):
+		var op := ChallengeBank.generate_round_operator(rng, r)
+		_expect(str(op.get("formula", "")).find("⋄") != -1, "Round %d operator formats cleanly" % r)
+		_expect(ChallengeBank.eval_operator(op, 3, 4) == ChallengeBank.eval_operator(op, 3, 4), "Operator deterministic in R%d" % r)
+		for _i in range(50):
+			var prob := ChallengeBank.generate_problem(rng, r, op)
+			var ans = prob.get("answer", null)
+			if not (ans is int) or absi(int(ans)) > 999:
+				all_int = false
+			if bool(prob.get("uses_round_op", false)):
+				saw_op = true
+			if not ChallengeBank.check_answer(prob, str(ans)):
+				all_check = false
+			if ChallengeBank.check_answer(prob, str(int(ans) + 1)):
+				all_check = false
+			if ChallengeBank.check_answer(prob, "") or ChallengeBank.check_answer(prob, "-") or ChallengeBank.check_answer(prob, "abc"):
+				all_check = false
+	_expect(all_int, "250 seeded ChallengeBank problems return bounded exact integers")
+	_expect(all_check, "ChallengeBank.check_answer validates exact integer answers and rejects invalid text")
+	_expect(saw_op, "ChallengeBank generates round binary operator problems")
 
 
 func _test_match_state_and_perks() -> void:
