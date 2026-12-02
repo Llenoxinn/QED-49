@@ -111,9 +111,13 @@ var _font_bold: Font
 var _font_hand: Font
 
 # Top-centre turn module
+var reduced_motion: bool = false
 var _unit_tag_lbl: Label
 var _arrow_hbox: HBoxContainer
 var _arrow_key := ""
+var _arrow_slots: Array[Control] = []
+var _prev_arrow_count: int = 0
+var _consumed_steps: int = 0
 var _roll_btn: Button
 var _chulbal_rect: TextureRect
 var _roll_sub_lbl: Label
@@ -532,6 +536,27 @@ func _on_perk_slot(p: int, s: int) -> void:
 
 # --- refresh ----------------------------------------------------------------
 
+func set_reduced_motion(val: bool) -> void:
+	reduced_motion = val
+
+
+func mark_step_consumed(step_index: int) -> void:
+	_consumed_steps = maxi(_consumed_steps, step_index + 1)
+	if step_index < 0 or step_index >= _arrow_slots.size():
+		return
+	var slot := _arrow_slots[step_index]
+	if slot == null or not is_instance_valid(slot):
+		return
+	slot.pivot_offset = slot.size * 0.5
+	if reduced_motion:
+		slot.modulate.a = 0.30
+		return
+	var tw := slot.create_tween()
+	tw.tween_property(slot, "scale", Vector2(1.2, 1.2), 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(slot, "modulate:a", 0.30, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(slot, "scale", Vector2(0.9, 0.9), 0.065).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 func refresh_all(
 	match_state: MatchState,
 	practice_faces: bool,
@@ -643,16 +668,23 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 
 
 func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color) -> void:
+	if queued.size() < _consumed_steps:
+		_consumed_steps = 0
 	var key := "%s|%d|%s" % [str(queued), req, arrow_col.to_html()]
 	if key == _arrow_key:
 		return
 	_arrow_key = key
+	var grew := queued.size() > _prev_arrow_count
+	_prev_arrow_count = queued.size()
+	_arrow_slots.clear()
 	for child in _arrow_hbox.get_children():
 		child.queue_free()
 
 	for i in range(req):
 		var slot := PanelContainer.new()
 		slot.custom_minimum_size = Vector2(30, 30)
+		if i < _consumed_steps:
+			slot.modulate.a = 0.30
 		if i < queued.size():
 			slot.add_theme_stylebox_override("panel", UWPalette.make_box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 2, 2))
 			var holder := Control.new()
@@ -674,6 +706,10 @@ func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color)
 			elif d == DiceState.DIR_NORTH:
 				tex_r.rotation_degrees = -90.0
 			holder.add_child(tex_r)
+			if grew and i == queued.size() - 1 and not reduced_motion:
+				tex_r.scale = Vector2(0.55, 0.55)
+				var tw := tex_r.create_tween()
+				tw.tween_property(tex_r, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		else:
 			# Empty answer box with its printed step number.
 			slot.add_theme_stylebox_override(
@@ -684,6 +720,7 @@ func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color)
 			num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			slot.add_child(num)
 		_arrow_hbox.add_child(slot)
+		_arrow_slots.append(slot)
 
 
 func _refresh_question_card(ms: MatchState, vs_bot: bool, status_msg: String, is_animating: bool) -> void:

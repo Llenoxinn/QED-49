@@ -357,6 +357,21 @@ func _rebuild_waypoint_markers(path_cells: Array[Vector2i], chalk: Color) -> voi
 		_waypoint_labels.append(lbl)
 
 
+func consume_waypoint_marker(step_index: int) -> void:
+	if step_index < 0 or step_index >= _waypoint_labels.size():
+		return
+	var lbl := _waypoint_labels[step_index]
+	if lbl == null or not is_instance_valid(lbl):
+		return
+	if reduced_motion:
+		lbl.modulate.a = 0.25
+		return
+	var tw := lbl.create_tween()
+	tw.tween_property(lbl, "scale", Vector3(1.35, 1.35, 1.35), 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.25, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "scale", Vector3(0.85, 0.85, 0.85), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
 func animate_move(player_idx: int, die_idx: int, dirs: Array[Vector2i]) -> void:
 	var rig: CubeRig3D = _fleet_rigs[player_idx][die_idx]
 	await rig.animate_roll_path(dirs)

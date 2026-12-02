@@ -56,6 +56,7 @@ func _sync_full_round_view() -> void:
 func _wire_signals() -> void:
 	arena_3d.cell_clicked.connect(_on_cell_clicked)
 	arena_3d.cube_clicked.connect(_on_cube_clicked)
+	arena_3d.cube_step_landed.connect(_on_cube_step_landed)
 
 	hud.die_selected.connect(_on_die_selected)
 	hud.dir_requested.connect(_on_dir_requested)
@@ -175,6 +176,11 @@ func _on_cell_clicked(grid_pos: Vector2i) -> void:
 	var delta := grid_pos - head
 	if PathValidator.is_cardinal(delta):
 		_on_dir_requested(delta)
+
+
+func _on_cube_step_landed(_player_idx: int, _die_idx: int, _grid_pos: Vector2i, step_index: int, _is_final: bool) -> void:
+	hud.mark_step_consumed(step_index)
+	arena_3d.consume_waypoint_marker(step_index)
 
 
 func _on_die_selected(die_idx: int) -> void:
