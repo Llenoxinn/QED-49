@@ -15,6 +15,7 @@ signal challenge_test_resolved(correct: bool)
 signal next_round_requested()
 signal restart_match_requested()
 signal language_requested()
+signal timer_urgent_tick()
 
 # The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
 # handwriting for what the players and the grader write on it.
@@ -240,10 +241,16 @@ var _prev_ready_to_roll: bool = false
 var _chulbal_rect: TextureRect
 var _roll_sub_lbl: Label
 var _step_num_lbl: Label
+var _last_turn_sig := ""
+var _last_req_steps: int = -1
+var _step_flip_tw: Tween
+var _step_flip_active: bool = false
 var _timer_lbl: Label
 var _timer_bar: ProgressBar
 var _timer_total := 1.0
 var _timer_phase := -1
+var _last_urgent_sec: int = -1
+var _prev_round_num: int = 1
 
 # Side-column answer sheets, indexed by player
 var _team_panels: Array[PanelContainer] = []
@@ -275,6 +282,9 @@ var _cutin_sub: Label
 var _cutin_tw: Tween
 
 # Question card (left column) and controls (right column)
+var _question_card: PanelContainer
+var _question_body: VBoxContainer
+var _prev_card_phase: int = -1
 var _phase_over: Label
 var _phase_title: Label
 var _phase_body: Label
@@ -377,7 +387,36 @@ func _key(text: String) -> Button:
 	b.add_theme_font_override("font", _font_print)
 	b.add_theme_font_size_override("font_size", T_BODY)
 	_paint_key(b, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
+	_bind_press_feedback(b)
 	return b
+
+
+func _bind_press_feedback(b: Button) -> void:
+	b.button_down.connect(func() -> void:
+		if reduced_motion or b.disabled or not b.is_inside_tree():
+			return
+		if b.has_meta("press_tw"):
+			var prev: Tween = b.get_meta("press_tw")
+			if prev != null and prev.is_valid():
+				prev.kill()
+		b.pivot_offset = b.size * 0.5
+		var tw := b.create_tween()
+		b.set_meta("press_tw", tw)
+		tw.tween_property(b, "scale", Vector2(0.97, 0.97), 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	b.button_up.connect(func() -> void:
+		if not b.is_inside_tree():
+			return
+		if b.has_meta("press_tw"):
+			var prev: Tween = b.get_meta("press_tw")
+			if prev != null and prev.is_valid():
+				prev.kill()
+		if b.scale != Vector2.ONE:
+			b.pivot_offset = b.size * 0.5
+			var tw := b.create_tween()
+			b.set_meta("press_tw", tw)
+			tw.tween_property(b, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
 
 
 ## Printed answer box; `fill` is the paper (or the ink when the key is selected / stamped).
@@ -410,7 +449,8 @@ func _build_hud() -> void:
 	var left := _column(root, true)
 	left.add_child(_build_team_panel(0))
 	_spacer(left)
-	left.add_child(_build_question_card())
+	_question_card = _build_question_card()
+	left.add_child(_question_card)
 
 	var right := _column(root, false)
 	right.add_child(_build_team_panel(1))
@@ -567,6 +607,7 @@ func _build_turn_module(root: Control) -> void:
 	_roll_btn.custom_minimum_size = Vector2(124, 104)
 	_roll_btn.focus_mode = Control.FOCUS_NONE
 	_roll_btn.pressed.connect(func() -> void: roll_requested.emit())
+	_bind_press_feedback(_roll_btn)
 	row.add_child(_roll_btn)
 	var r_v := _vbox(6)
 	r_v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -692,6 +733,7 @@ func _build_team_panel(p: int) -> PanelContainer:
 func _build_question_card() -> PanelContainer:
 	var card := _card()
 	var v := _vbox(10)
+	_question_body = v
 	card.add_child(v)
 	_phase_over = _label("", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 	v.add_child(_phase_over)
@@ -788,13 +830,41 @@ func refresh_all(
 	status_msg: String,
 	is_animating: bool
 ) -> void:
+	if match_state.phase == MatchState.Phase.MEMORIZE and (match_state.round_number < _prev_round_num or _prev_card_phase == MatchState.Phase.MATCH_OVER):
+		_prev_scores = [-999, -999]
+		_prev_turn_active = [false, false]
+		_last_turn_sig = ""
+		_last_req_steps = -1
+		_prev_card_phase = -1
+	_prev_round_num = match_state.round_number
+
 	var p := match_state.active_player
 	var team_col := _team_col(p)
 	var in_path := match_state.phase == MatchState.Phase.SELECT_AND_PATH
 
 	_unit_tag_lbl.text = "%s %s" % [tr(TEAM_NAMES[p]), NUMERALS[match_state.selected_die_idx]]
 	_unit_tag_lbl.add_theme_color_override("font_color", team_col)
-	_step_num_lbl.text = "[%d]" % match_state.required_steps
+	if in_path:
+		var turn_sig := "%d|%d|%d" % [match_state.round_number, match_state.ply_count, p]
+		if turn_sig != _last_turn_sig:
+			_last_turn_sig = turn_sig
+			_last_req_steps = match_state.required_steps
+			_play_step_slot_flip(match_state.required_steps)
+		elif match_state.required_steps != _last_req_steps:
+			_last_req_steps = match_state.required_steps
+			if _step_flip_tw != null and _step_flip_tw.is_valid():
+				_step_flip_tw.kill()
+			_step_flip_active = false
+			_step_num_lbl.text = "[%d]" % match_state.required_steps
+			if not reduced_motion:
+				_punch_control(_step_num_lbl, 1.22, 0.14)
+		elif not _step_flip_active:
+			_step_num_lbl.text = "[%d]" % match_state.required_steps
+	else:
+		if _step_flip_tw != null and _step_flip_tw.is_valid():
+			_step_flip_tw.kill()
+		_step_flip_active = false
+		_step_num_lbl.text = "[%d]" % match_state.required_steps
 	_refresh_timer(match_state.phase, time_left)
 	_rebuild_speech_arrows(match_state.queued_dirs, match_state.required_steps, team_col)
 
@@ -850,6 +920,35 @@ func _refresh_timer(phase: int, time_left: float) -> void:
 	_timer_bar.value = clampf(time_left / _timer_total, 0.0, 1.0) * 100.0 if timed else 0.0
 	var low := timed and time_left <= 5.0
 	_timer_lbl.add_theme_color_override("font_color", UWPalette.FLEET_CRIMSON if low else UWPalette.INK_PRIMARY)
+	if low and time_left > 0.0:
+		var sec := ceili(time_left)
+		if sec != _last_urgent_sec:
+			_last_urgent_sec = sec
+			if not reduced_motion and is_inside_tree():
+				_punch_control(_timer_lbl, 1.18, 0.14)
+			timer_urgent_tick.emit()
+	else:
+		_last_urgent_sec = -1
+
+
+func _play_step_slot_flip(final_steps: int) -> void:
+	if _step_flip_tw != null and _step_flip_tw.is_valid():
+		_step_flip_tw.kill()
+	if reduced_motion or not is_inside_tree():
+		_step_flip_active = false
+		_step_num_lbl.text = "[%d]" % final_steps
+		return
+	_step_flip_active = true
+	_step_flip_tw = create_tween()
+	for fake in [3, 5, 4]:
+		_step_flip_tw.tween_callback(func() -> void: _step_num_lbl.text = "[%d]" % fake)
+		_step_flip_tw.tween_interval(0.055)
+	_step_flip_tw.tween_callback(func() -> void:
+		_step_flip_active = false
+		_step_num_lbl.text = "[%d]" % final_steps
+		if is_inside_tree():
+			_punch_control(_step_num_lbl, 1.22, 0.12)
+	)
 
 
 func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> void:
@@ -1052,6 +1151,21 @@ func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color)
 
 
 func _refresh_question_card(ms: MatchState, vs_bot: bool, status_msg: String, is_animating: bool) -> void:
+	if ms.phase != _prev_card_phase:
+		var had_prev := _prev_card_phase != -1
+		_prev_card_phase = ms.phase
+		if had_prev and not reduced_motion and is_inside_tree() and _question_body != null:
+			if _question_body.has_meta("slip_tw"):
+				var prev_slip: Tween = _question_body.get_meta("slip_tw")
+				if prev_slip != null and prev_slip.is_valid():
+					prev_slip.kill()
+			_question_body.pivot_offset = _question_body.size * 0.5
+			_question_body.modulate.a = 0.0
+			_question_body.scale = Vector2(0.985, 0.985)
+			var tw := _question_body.create_tween().set_parallel(true)
+			_question_body.set_meta("slip_tw", tw)
+			tw.tween_property(_question_body, "modulate:a", 1.0, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw.tween_property(_question_body, "scale", Vector2.ONE, 0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var p := ms.active_player
 	var held: Array = ms.perks[p]
 	var bot_turn := vs_bot and p == 1 # the bot resolves its own challenge/reaction in arena_match
