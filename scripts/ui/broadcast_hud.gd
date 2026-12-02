@@ -34,16 +34,43 @@ const LANGUAGE_NAMES := {"en": "English", "ko": "한국어", "ja": "日本語"} 
 class Tally extends Control:
 	var count := -1
 	var ink := Color.BLACK
+	var stroke_progress := 1.0
+	var animated_stroke_idx := -1
+	var _tw: Tween
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(110, 48)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func set_state(n: int, c: Color) -> void:
-		if n != count or c != ink:
-			count = n
-			ink = c
-			queue_redraw()
+	func set_state(n: int, c: Color, reduce: bool = false) -> void:
+		if n == count and c == ink:
+			return
+		var prev := count
+		count = n
+		ink = c
+		if prev >= 0 and n > prev and n >= 1 and n <= 5 and not reduce and is_inside_tree():
+			if _tw != null and _tw.is_valid():
+				_tw.kill()
+			animated_stroke_idx = n - 1
+			stroke_progress = 0.0
+			_tw = create_tween()
+			_tw.tween_method(
+				func(v: float) -> void:
+					stroke_progress = v
+					queue_redraw(),
+				0.0,
+				1.0,
+				0.15
+			).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			_tw.tween_callback(func() -> void:
+				animated_stroke_idx = -1
+				stroke_progress = 1.0
+				queue_redraw()
+			)
+		else:
+			animated_stroke_idx = -1
+			stroke_progress = 1.0
+		queue_redraw()
 
 	func _draw() -> void:
 		var top := 6.0
@@ -53,31 +80,76 @@ class Tally extends Control:
 		var leans: Array[float] = [1.5, -1.0, 2.0, -0.5] # fixed lean per stroke: written, not stamped
 		for i in range(4):
 			var x := 10.0 + i * gap
-			var col := ink if i < count else guide
-			draw_line(Vector2(x + leans[i], top), Vector2(x - leans[i] * 0.5, top + h), col, 3.0 if i < count else 1.5, true)
-		var cross := ink if count >= 5 else guide
-		draw_line(Vector2(2.0, top + h * 0.8), Vector2(10.0 + 3.0 * gap + 8.0, top + h * 0.2), cross, 3.0 if count >= 5 else 1.5, true)
+			var p0 := Vector2(x + leans[i], top)
+			var p1 := Vector2(x - leans[i] * 0.5, top + h)
+			if i < count:
+				if i == animated_stroke_idx and stroke_progress < 0.999:
+					draw_line(p0, p1, guide, 1.5, true)
+					if stroke_progress > 0.01:
+						draw_line(p0, p0.lerp(p1, stroke_progress), ink, 3.0, true)
+				else:
+					draw_line(p0, p1, ink, 3.0, true)
+			else:
+				draw_line(p0, p1, guide, 1.5, true)
+		var c0 := Vector2(2.0, top + h * 0.8)
+		var c1 := Vector2(10.0 + 3.0 * gap + 8.0, top + h * 0.2)
+		if count >= 5:
+			if animated_stroke_idx == 4 and stroke_progress < 0.999:
+				draw_line(c0, c1, guide, 1.5, true)
+				if stroke_progress > 0.01:
+					draw_line(c0, c0.lerp(c1, stroke_progress), ink, 3.0, true)
+			else:
+				draw_line(c0, c1, ink, 3.0, true)
+		else:
+			draw_line(c0, c1, guide, 1.5, true)
 
 
 ## A printed answer box, ticked in pen when the round is won.
 class TickBox extends Control:
 	var checked := false
 	var ink := Color.BLACK
+	var tick_progress := 1.0
+	var _tw: Tween
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(28, 28)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func set_state(on: bool, c: Color) -> void:
-		if on != checked or c != ink:
-			checked = on
-			ink = c
-			queue_redraw()
+	func set_state(on: bool, c: Color, reduce: bool = false) -> void:
+		if on == checked and c == ink:
+			return
+		var turned_on := on and not checked
+		checked = on
+		ink = c
+		if turned_on and not reduce and is_inside_tree():
+			if _tw != null and _tw.is_valid():
+				_tw.kill()
+			tick_progress = 0.0
+			_tw = create_tween()
+			_tw.tween_method(
+				func(v: float) -> void:
+					tick_progress = v
+					queue_redraw(),
+				0.0,
+				1.0,
+				0.18
+			).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		else:
+			tick_progress = 1.0
+		queue_redraw()
 
 	func _draw() -> void:
 		draw_rect(Rect2(3, 5, 20, 20), UWPalette.INK_PRIMARY, false, 1.5)
-		if checked:
-			draw_polyline(PackedVector2Array([Vector2(6, 15), Vector2(12, 22), Vector2(26, 1)]), ink, 3.5, true)
+		if checked and tick_progress > 0.01:
+			var a := Vector2(6, 15)
+			var b := Vector2(12, 22)
+			var c := Vector2(26, 1)
+			if tick_progress >= 0.999:
+				draw_polyline(PackedVector2Array([a, b, c]), ink, 3.5, true)
+			elif tick_progress <= 0.30:
+				draw_line(a, a.lerp(b, tick_progress / 0.30), ink, 3.5, true)
+			else:
+				draw_polyline(PackedVector2Array([a, b, b.lerp(c, (tick_progress - 0.30) / 0.70)]), ink, 3.5, true)
 
 
 ## Exam answer-choice mark: a printed digit in a circle (the bundled fonts have no ①②③).
@@ -138,6 +210,7 @@ var _first_to_lbls: Array[Label] = []
 var _round_boxes: Array = [] # per team: Array[TickBox]
 var _perk_btns: Array = [] # per team: Array[Button]
 var _shown_perks: Array = [[], []] # perk ids behind each team's slot buttons
+var _prev_scores: Array[int] = [-999, -999]
 
 # Question card (left column) and controls (right column)
 var _phase_over: Label
@@ -641,10 +714,13 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 
 	var score: int = ms.scores[t]
 	_score_lbls[t].text = "%+d" % score
-	_tallies[t].set_state(score, col)
+	if _prev_scores[t] != -999 and score != _prev_scores[t] and ms.phase != MatchState.Phase.MEMORIZE and not reduced_motion:
+		_punch_control(_score_lbls[t], 1.28, 0.18)
+	_prev_scores[t] = score
+	_tallies[t].set_state(score, col, reduced_motion)
 	var boxes: Array[TickBox] = _round_boxes[t]
 	for i in range(boxes.size()):
-		boxes[i].set_state(i < ms.round_wins[t], col)
+		boxes[i].set_state(i < ms.round_wins[t], col, reduced_motion)
 
 	var held: Array = ms.perks[t]
 	_shown_perks[t] = held.duplicate()
@@ -665,6 +741,18 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 		else:
 			pb.text = "—"
 			pb.disabled = true
+
+
+func _punch_control(ctrl: Control, peak_scale: float = 1.25, dur: float = 0.18) -> void:
+	if ctrl.has_meta("punch_tw"):
+		var prev: Tween = ctrl.get_meta("punch_tw")
+		if prev != null and prev.is_valid():
+			prev.kill()
+	ctrl.pivot_offset = ctrl.size * 0.5
+	ctrl.scale = Vector2(peak_scale, peak_scale)
+	var tw := ctrl.create_tween()
+	ctrl.set_meta("punch_tw", tw)
+	tw.tween_property(ctrl, "scale", Vector2.ONE, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color) -> void:
