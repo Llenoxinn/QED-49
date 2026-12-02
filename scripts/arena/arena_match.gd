@@ -9,6 +9,7 @@ var reduced_motion: bool = false
 var match_state: MatchState
 var arena_3d: Arena3D
 var hud: BroadcastHUD
+var sound_bank: SoundBank
 
 var _is_animating: bool = false
 var _phase_timer: float = 90.0
@@ -32,6 +33,10 @@ func _ready() -> void:
 	hud = BroadcastHUD.new()
 	hud.name = "BroadcastHUD"
 	add_child(hud)
+
+	sound_bank = SoundBank.new()
+	sound_bank.name = "SoundBank"
+	add_child(sound_bank)
 
 	_apply_saved_settings()
 	_wire_signals()
@@ -159,6 +164,7 @@ func _on_lock_in_memorize() -> void:
 	match_state.finish_memorize()
 	_phase_timer = match_state.current_turn_seconds
 	_set_status("Queue %d steps with WASD or the arrow keys, or click a dashed chalk square.", [match_state.required_steps])
+	sound_bank.play_stamp_thump()
 	if not practice_show_faces:
 		arena_3d.play_lockdown_sweep(true)
 	_refresh_ui()
@@ -195,12 +201,14 @@ func _on_cell_clicked(grid_pos: Vector2i) -> void:
 func _on_cube_step_landed(_player_idx: int, _die_idx: int, _grid_pos: Vector2i, step_index: int, _is_final: bool) -> void:
 	hud.mark_step_consumed(step_index)
 	arena_3d.consume_waypoint_marker(step_index)
+	sound_bank.play_cube_clack(step_index)
 
 
 func _on_die_selected(die_idx: int) -> void:
 	if _is_animating:
 		return
 	if match_state.select_die(die_idx):
+		sound_bank.play_paper_flip()
 		_refresh_ui()
 
 
@@ -208,6 +216,7 @@ func _on_dir_requested(dir: Vector2i) -> void:
 	if _is_animating:
 		return
 	if match_state.push_step(dir):
+		sound_bank.play_chalk_tick()
 		_refresh_ui()
 
 
@@ -215,6 +224,7 @@ func _on_undo_requested() -> void:
 	if _is_animating:
 		return
 	if match_state.undo_step():
+		sound_bank.play_chalk_undo()
 		_refresh_ui()
 
 
@@ -234,12 +244,14 @@ func _on_perk_requested(perk: int) -> void:
 		return
 	if match_state.phase == MatchState.Phase.SELECT_AND_PATH:
 		if match_state.use_pre_move_perk(perk):
+			sound_bank.play_paper_flip()
 			if perk == PerkSystem.Perk.PEEK:
 				_peek_timer = 4.0
 			_set_status("Perk used: %s.", [PerkSystem.display_name(perk)])
 			_refresh_ui()
 	elif match_state.phase == MatchState.Phase.REACTION_WINDOW and perk == PerkSystem.Perk.SHIELD:
 		if match_state.use_reaction_perk(PerkSystem.Perk.SHIELD):
+			sound_bank.play_paper_flip()
 			match_state.finalize_turn_scoring()
 			_after_turn_resolved()
 
@@ -250,6 +262,7 @@ func _on_pivot_dir_requested(dir: Vector2i) -> void:
 	var p := match_state.active_player
 	var d := match_state.selected_die_idx
 	if match_state.use_reaction_perk(PerkSystem.Perk.PIVOT, dir):
+		sound_bank.play_paper_flip()
 		_is_animating = true
 		_refresh_ui()
 		await arena_3d.animate_pivot(p, d, dir)
