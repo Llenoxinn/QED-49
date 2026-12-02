@@ -323,6 +323,12 @@ func _play_pending_reveal() -> void:
 		return
 	var rev := _pending_reveal
 	_pending_reveal = {}
+	hud.show_outcome_stamp(
+		int(rev["bottom_sym"]),
+		int(rev["tile_sym"]),
+		int(rev["delta"]),
+		int(rev["player_idx"])
+	)
 	await arena_3d.animate_landing_reveal(
 		int(rev["player_idx"]),
 		int(rev["die_idx"]),

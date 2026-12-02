@@ -152,6 +152,31 @@ class TickBox extends Control:
 				draw_polyline(PackedVector2Array([a, b, b.lerp(c, (tick_progress - 0.30) / 0.70)]), ink, 3.5, true)
 
 
+## Hand-drawn grader verdict mark: ○ (+1), — (0), × (-1).
+class GradeMark extends Control:
+	var delta := 0
+	var ink := Color.BLACK
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(46, 46)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_verdict(d: int, c: Color) -> void:
+		delta = d
+		ink = c
+		queue_redraw()
+
+	func _draw() -> void:
+		var mid := size * 0.5
+		if delta > 0:
+			draw_arc(mid, 16.0, 0.0, TAU, 36, ink, 4.0, true)
+		elif delta < 0:
+			draw_line(mid + Vector2(-13, -13), mid + Vector2(13, 13), ink, 4.0, true)
+			draw_line(mid + Vector2(13, -13), mid + Vector2(-13, 13), ink, 4.0, true)
+		else:
+			draw_line(mid + Vector2(-15, 0), mid + Vector2(15, 0), ink, 4.0, true)
+
+
 ## Exam answer-choice mark: a printed digit in a circle (the bundled fonts have no ①②③).
 class ChoiceMark extends Control:
 	var digit := 1
@@ -178,6 +203,7 @@ var _arrow_tex: Texture2D
 var _bust_tex: Texture2D
 var _chulbal_tex: Texture2D
 var _kan_idong_tex: Texture2D
+var _rps_textures: Dictionary = {}
 var _font_print: Font
 var _font_bold: Font
 var _font_hand: Font
@@ -191,6 +217,7 @@ var _arrow_slots: Array[Control] = []
 var _prev_arrow_count: int = 0
 var _consumed_steps: int = 0
 var _roll_btn: Button
+var _prev_ready_to_roll: bool = false
 var _chulbal_rect: TextureRect
 var _roll_sub_lbl: Label
 var _step_num_lbl: Label
@@ -203,6 +230,7 @@ var _timer_phase := -1
 var _team_panels: Array[PanelContainer] = []
 var _name_lbls: Array[Label] = []
 var _turn_lbls: Array[Label] = []
+var _prev_turn_active: Array[bool] = [false, false]
 var _score_lbls: Array[Label] = []
 var _tallies: Array[Tally] = []
 var _target_lbls: Array[Label] = []
@@ -211,6 +239,14 @@ var _round_boxes: Array = [] # per team: Array[TickBox]
 var _perk_btns: Array = [] # per team: Array[Button]
 var _shown_perks: Array = [[], []] # perk ids behind each team's slot buttons
 var _prev_scores: Array[int] = [-999, -999]
+
+# Grader outcome stamp overlay
+var _outcome_stamp: PanelContainer
+var _outcome_mark: GradeMark
+var _outcome_cube_icon: TextureRect
+var _outcome_slab_icon: TextureRect
+var _outcome_lbl: Label
+var _outcome_tw: Tween
 
 # Question card (left column) and controls (right column)
 var _phase_over: Label
@@ -232,6 +268,11 @@ func _ready() -> void:
 	_bust_tex = load("res://assets/icons/contestant_bust.svg")
 	_chulbal_tex = load("res://assets/icons/ko_chulbal.svg")
 	_kan_idong_tex = load("res://assets/icons/ko_kan_idong.svg")
+	_rps_textures = {
+		DiceState.Symbol.ROCK: load("res://assets/icons/rps_rock.svg"),
+		DiceState.Symbol.PAPER: load("res://assets/icons/rps_paper.svg"),
+		DiceState.Symbol.SCISSORS: load("res://assets/icons/rps_scissors.svg"),
+	}
 	_font_print = UWPalette.font_print()
 	_font_bold = UWPalette.font_print_bold()
 	_font_hand = UWPalette.font_hand()
@@ -349,6 +390,52 @@ func _build_hud() -> void:
 	right.add_child(_build_team_panel(1))
 	_spacer(right)
 	right.add_child(_build_controls())
+
+	_build_outcome_stamp(root)
+
+
+func _build_outcome_stamp(root: Control) -> void:
+	_outcome_stamp = PanelContainer.new()
+	_outcome_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_outcome_stamp.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_outcome_stamp.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_outcome_stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_outcome_stamp.offset_bottom = -64
+	_outcome_stamp.visible = false
+	_outcome_stamp.add_theme_stylebox_override("panel", UWPalette.make_box(UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY, 2, 0, 22, 12))
+	root.add_child(_outcome_stamp)
+
+	var h := _hbox(14)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	_outcome_stamp.add_child(h)
+
+	_outcome_mark = GradeMark.new()
+	h.add_child(_outcome_mark)
+
+	_outcome_cube_icon = TextureRect.new()
+	_outcome_cube_icon.custom_minimum_size = Vector2(30, 30)
+	_outcome_cube_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_outcome_cube_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_outcome_cube_icon.modulate = UWPalette.INK_PRIMARY
+	_outcome_cube_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_outcome_cube_icon)
+
+	var sep := _label("/", _font_print, T_TITLE, UWPalette.INK_TECHNICAL)
+	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(sep)
+
+	_outcome_slab_icon = TextureRect.new()
+	_outcome_slab_icon.custom_minimum_size = Vector2(30, 30)
+	_outcome_slab_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_outcome_slab_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_outcome_slab_icon.modulate = UWPalette.SLAB_TOP
+	_outcome_slab_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_outcome_slab_icon)
+
+	_outcome_lbl = _label("", _font_hand, 30, UWPalette.INK_PRIMARY)
+	_outcome_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_outcome_lbl)
 
 
 func _column(root: Control, is_left: bool) -> VBoxContainer:
@@ -484,6 +571,7 @@ func _build_team_panel(p: int) -> PanelContainer:
 	# Rubber stamp: the active team reads by a stamped word, not by colour alone.
 	var turn := _label("To move", _font_hand, 22, _team_col(p))
 	turn.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	turn.modulate.a = 0.0
 	turn.add_theme_stylebox_override("normal", UWPalette.make_box(Color(0, 0, 0, 0), _team_col(p), 2, 16, 12, 2))
 	head.add_child(turn)
 
@@ -659,12 +747,15 @@ func refresh_all(
 		_chulbal_rect.modulate = UWPalette.PAPER_WHITE
 		_roll_sub_lbl.text = tr("Roll (Enter)")
 		_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.PAPER_WHITE)
+		if not _prev_ready_to_roll and not reduced_motion:
+			_punch_control(_roll_btn, 1.08, 0.14)
 	else:
 		_paint_key(_roll_btn, UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY)
 		_roll_btn.add_theme_stylebox_override("disabled", _roll_btn.get_theme_stylebox("normal"))
 		_chulbal_rect.modulate = UWPalette.INK_PRIMARY
 		_roll_sub_lbl.text = "%d / %d" % [match_state.queued_dirs.size(), match_state.required_steps]
 		_roll_sub_lbl.add_theme_color_override("font_color", UWPalette.INK_TECHNICAL)
+	_prev_ready_to_roll = ready_to_roll
 
 	for t in range(2):
 		_refresh_team(t, match_state, vs_bot, is_animating)
@@ -707,7 +798,18 @@ func _refresh_team(t: int, ms: MatchState, vs_bot: bool, is_animating: bool) -> 
 	if _needs_paint(panel, "active" if active else "idle"):
 		# Active sheet: its top rule is inked in the team colour, plus the stamp.
 		panel.add_theme_stylebox_override("panel", _sheet_box(col if active else UWPalette.INK_PRIMARY, 6 if active else 4))
-	_turn_lbls[t].modulate.a = 1.0 if active else 0.0
+	if active != _prev_turn_active[t]:
+		_prev_turn_active[t] = active
+		if active:
+			_stamp_slam(_turn_lbls[t], -2.2)
+		else:
+			if _turn_lbls[t].has_meta("stamp_tw"):
+				var prev_st: Tween = _turn_lbls[t].get_meta("stamp_tw")
+				if prev_st != null and prev_st.is_valid():
+					prev_st.kill()
+			_turn_lbls[t].modulate.a = 0.0
+			_turn_lbls[t].scale = Vector2.ONE
+			_turn_lbls[t].rotation_degrees = 0.0
 	_name_lbls[t].text = tr("Bot" if vs_bot and t == 1 else TEAM_NAMES[t])
 	_target_lbls[t].text = tr("of %d") % MatchState.TARGET_SCORE
 	_first_to_lbls[t].text = tr("first to %d") % MatchState.TARGET_ROUND_WINS
@@ -753,6 +855,51 @@ func _punch_control(ctrl: Control, peak_scale: float = 1.25, dur: float = 0.18) 
 	var tw := ctrl.create_tween()
 	ctrl.set_meta("punch_tw", tw)
 	tw.tween_property(ctrl, "scale", Vector2.ONE, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _stamp_slam(ctrl: Control, tilt_deg: float = -2.2) -> void:
+	if ctrl.has_meta("stamp_tw"):
+		var prev: Tween = ctrl.get_meta("stamp_tw")
+		if prev != null and prev.is_valid():
+			prev.kill()
+	ctrl.pivot_offset = ctrl.size * 0.5
+	if reduced_motion or not is_inside_tree():
+		ctrl.scale = Vector2.ONE
+		ctrl.rotation_degrees = tilt_deg
+		ctrl.modulate.a = 1.0
+		return
+	ctrl.scale = Vector2(1.26, 1.26)
+	ctrl.rotation_degrees = tilt_deg * 2.0
+	ctrl.modulate.a = 0.0
+	var tw := ctrl.create_tween().set_parallel(true)
+	ctrl.set_meta("stamp_tw", tw)
+	tw.tween_property(ctrl, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ctrl, "rotation_degrees", tilt_deg, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ctrl, "modulate:a", 1.0, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func show_outcome_stamp(bottom_sym: int, tile_sym: int, delta: int, team_idx: int) -> void:
+	if _outcome_stamp == null or not is_inside_tree():
+		return
+	if _outcome_tw != null and _outcome_tw.is_valid():
+		_outcome_tw.kill()
+
+	var col := _team_col(team_idx) if delta > 0 else (UWPalette.FLEET_CRIMSON if delta < 0 else UWPalette.INK_TECHNICAL)
+	var tag := tr("Win (+1)") if delta > 0 else (tr("Lose (-1)") if delta < 0 else tr("Draw (0)"))
+	_outcome_mark.set_verdict(delta, col)
+	_outcome_cube_icon.texture = _rps_textures.get(bottom_sym, null)
+	_outcome_slab_icon.texture = _rps_textures.get(tile_sym, null)
+	_outcome_lbl.text = tag
+	_outcome_lbl.add_theme_color_override("font_color", col)
+	_outcome_stamp.add_theme_stylebox_override("panel", UWPalette.make_box(UWPalette.PAPER_WHITE, col, 2, 0, 22, 12))
+	_outcome_stamp.visible = true
+	_outcome_stamp.reset_size()
+	_stamp_slam(_outcome_stamp, -2.0)
+
+	_outcome_tw = create_tween()
+	_outcome_tw.tween_interval(0.25 if reduced_motion else 0.55)
+	_outcome_tw.tween_property(_outcome_stamp, "modulate:a", 0.0, 0.10 if reduced_motion else 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_outcome_tw.tween_callback(func() -> void: _outcome_stamp.visible = false)
 
 
 func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color) -> void:
