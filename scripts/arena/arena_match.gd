@@ -147,6 +147,8 @@ func _on_lock_in_memorize() -> void:
 	match_state.finish_memorize()
 	_phase_timer = match_state.current_turn_seconds
 	_set_status("Queue %d steps with WASD or the arrow keys, or click a dashed chalk square.", [match_state.required_steps])
+	if not practice_show_faces:
+		arena_3d.play_lockdown_sweep(true)
 	_refresh_ui()
 	_maybe_trigger_bot_turn()
 

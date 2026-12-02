@@ -190,6 +190,13 @@ func set_reduced_motion(val: bool) -> void:
 			(rig as CubeRig3D).reduced_motion = val
 
 
+func play_lockdown_sweep(to_blind: bool) -> void:
+	for p in range(2):
+		for d in range(MatchState.FLEET_SIZE):
+			var idx := p * MatchState.FLEET_SIZE + d
+			(_fleet_rigs[p][d] as CubeRig3D).play_blind_sweep(to_blind, float(idx) * 0.045)
+
+
 func _build_chalk_puff_pool() -> void:
 	_chalk_puffs.clear()
 	var quad := QuadMesh.new()

@@ -38,6 +38,9 @@ var _face_shader: Shader
 var _is_rolling: bool = false
 var _hop_tw: Tween
 var _pulse_time: float = 0.0
+var _blind_sweep_active: bool = false
+var _sweep_target_reveal: bool = true
+var _sweep_tw: Tween
 
 
 func _ready() -> void:
@@ -235,6 +238,12 @@ func _process(delta: float) -> void:
 
 
 func set_reveal_mode(reveal: bool) -> void:
+	if _blind_sweep_active and reveal == _sweep_target_reveal:
+		reveal_faces = reveal
+		return
+	if _sweep_tw != null and _sweep_tw.is_valid():
+		_sweep_tw.kill()
+	_blind_sweep_active = false
 	reveal_faces = reveal
 	if is_node_ready():
 		_refresh_visuals()
@@ -242,6 +251,9 @@ func set_reveal_mode(reveal: bool) -> void:
 
 func sync_from_match(new_pos: Vector2i, new_state: DiceState, reveal: bool) -> void:
 	_is_rolling = false
+	if _sweep_tw != null and _sweep_tw.is_valid():
+		_sweep_tw.kill()
+	_blind_sweep_active = false
 	grid_pos = new_pos
 	visual_state = new_state.clone()
 	reveal_faces = reveal
@@ -278,15 +290,13 @@ func _refresh_visuals() -> void:
 		var smat: ShaderMaterial = _face_mats[key]
 		var imat: ShaderMaterial = _icon_mats[key]
 		var imesh: MeshInstance3D = _icon_meshes[key]
-		if reveal_faces:
-			smat.set_shader_parameter("face_color", UWPalette.face_pencil(sym))
-			smat.set_shader_parameter("pattern", UWPalette.face_pattern(sym))
-			imat.set_shader_parameter("icon_tex", _rps_textures[sym])
-			imesh.visible = true
-		else:
-			smat.set_shader_parameter("face_color", UWPalette.team_ink(player_idx))
-			smat.set_shader_parameter("pattern", UWPalette.FacePattern.BLIND_SCRIBBLE)
-			imesh.visible = false
+		smat.set_shader_parameter("face_color", UWPalette.face_pencil(sym))
+		smat.set_shader_parameter("pattern", UWPalette.face_pattern(sym))
+		smat.set_shader_parameter("blind_ink", UWPalette.team_ink(player_idx))
+		smat.set_shader_parameter("blind_mix", 0.0 if reveal_faces else 1.0)
+		imat.set_shader_parameter("icon_tex", _rps_textures[sym])
+		imat.set_shader_parameter("opacity", 1.0 if reveal_faces else 0.0)
+		imesh.visible = reveal_faces
 
 	# Pips are graphite on plaster, paper-white on a blind (inked) top face.
 	_pip_mat.albedo_color = UWPalette.INK_PRIMARY if reveal_faces else UWPalette.PAPER_WHITE
@@ -306,6 +316,57 @@ func _refresh_visuals() -> void:
 			pip.position = Vector3(start_x + float(i) * spacing, y_pos, z_pos)
 
 	_select_brackets.visible = is_selected
+
+
+func play_blind_sweep(to_blind: bool, delay: float = 0.0) -> void:
+	var target_reveal := not to_blind
+	if _sweep_tw != null and _sweep_tw.is_valid():
+		_sweep_tw.kill()
+	if reduced_motion or not is_node_ready():
+		_blind_sweep_active = false
+		reveal_faces = target_reveal
+		if is_node_ready():
+			_refresh_visuals()
+		return
+
+	_blind_sweep_active = true
+	_sweep_target_reveal = target_reveal
+	reveal_faces = target_reveal
+	var from_mix := 0.0 if to_blind else 1.0
+	var to_mix := 1.0 if to_blind else 0.0
+	_refresh_visuals()
+	_apply_blind_progress(from_mix)
+
+	_sweep_tw = create_tween()
+	if delay > 0.0:
+		_sweep_tw.tween_interval(delay)
+	_sweep_tw.tween_callback(func() -> void:
+		if not _is_rolling and is_inside_tree():
+			_play_sweep_hop()
+	)
+	_sweep_tw.tween_method(_apply_blind_progress, from_mix, to_mix, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_sweep_tw.tween_callback(func() -> void:
+		_blind_sweep_active = false
+		if is_inside_tree():
+			_refresh_visuals()
+	)
+
+
+func _apply_blind_progress(mix_val: float) -> void:
+	var icon_alpha := 1.0 - mix_val
+	for key in _face_mats.keys():
+		(_face_mats[key] as ShaderMaterial).set_shader_parameter("blind_mix", mix_val)
+		(_icon_mats[key] as ShaderMaterial).set_shader_parameter("opacity", icon_alpha)
+		(_icon_meshes[key] as MeshInstance3D).visible = icon_alpha > 0.01
+
+
+func _play_sweep_hop() -> void:
+	if _hop_tw != null and _hop_tw.is_valid():
+		_hop_tw.kill()
+	_cube_body.position.y = HALF_SIZE
+	_hop_tw = create_tween()
+	_hop_tw.tween_property(_cube_body, "position:y", HALF_SIZE + 0.09, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hop_tw.tween_property(_cube_body, "position:y", HALF_SIZE, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func animate_roll_path(dirs: Array[Vector2i]) -> void:
