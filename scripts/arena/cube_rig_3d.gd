@@ -1,6 +1,8 @@
 class_name CubeRig3D
 extends Node3D
 
+signal step_landed(grid_pos: Vector2i, step_index: int, is_final: bool)
+
 const CUBE_SIZE := 0.88
 const HALF_SIZE := CUBE_SIZE * 0.5
 const FACE_PANEL_SIZE := 0.81
@@ -17,6 +19,7 @@ var cell_step: float = 1.09
 var visual_state: DiceState = DiceState.new()
 var reveal_faces: bool = true
 var is_selected: bool = false
+var reduced_motion: bool = false
 
 var _edge_pivot: Node3D
 var _cube_body: Node3D
@@ -226,6 +229,7 @@ func _reset_pivot_transform() -> void:
 	if _cube_body != null:
 		_cube_body.position = Vector3(0.0, HALF_SIZE, 0.0)
 		_cube_body.rotation = Vector3.ZERO
+		_cube_body.scale = Vector3.ONE
 
 
 func _refresh_visuals() -> void:
@@ -275,12 +279,14 @@ func _refresh_visuals() -> void:
 
 func animate_roll_path(dirs: Array[Vector2i]) -> void:
 	_select_brackets.visible = false
-	for step_dir in dirs:
-		await animate_single_step(step_dir)
+	for i in range(dirs.size()):
+		await animate_single_step(dirs[i], i, i == dirs.size() - 1)
+		if not is_inside_tree():
+			return
 	_select_brackets.visible = is_selected
 
 
-func animate_single_step(dir: Vector2i) -> void:
+func animate_single_step(dir: Vector2i, step_index: int = 0, is_final: bool = true) -> void:
 	var pivot_offset := Vector3(dir.x * HALF_SIZE, 0.0, dir.y * HALF_SIZE)
 	_edge_pivot.position = pivot_offset
 	_cube_body.position = Vector3(-dir.x * HALF_SIZE, HALF_SIZE, -dir.y * HALF_SIZE)
@@ -299,17 +305,45 @@ func animate_single_step(dir: Vector2i) -> void:
 	var slide_delta := Vector3(dir.x * (cell_step - CUBE_SIZE), 0.0, dir.y * (cell_step - CUBE_SIZE))
 	var start_world := position
 
-	var tw := create_tween().set_parallel(true)
-	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_edge_pivot, "rotation", target_rot, ROLL_STEP_SECONDS)
-	tw.tween_property(self, "position", start_world + slide_delta, ROLL_STEP_SECONDS)
-	await tw.finished
+	if reduced_motion:
+		var tw_rm := create_tween().set_parallel(true)
+		tw_rm.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_rm.tween_property(_edge_pivot, "rotation", target_rot, 0.11)
+		tw_rm.tween_property(self, "position", start_world + slide_delta, 0.11)
+		await tw_rm.finished
+	else:
+		var tw1 := create_tween().set_parallel(true)
+		tw1.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw1.tween_property(_edge_pivot, "rotation", target_rot * 0.55, 0.095)
+		tw1.tween_property(self, "position", start_world + slide_delta * 0.45, 0.095)
+		await tw1.finished
+		if not is_inside_tree():
+			return
+
+		var tw2 := create_tween().set_parallel(true)
+		tw2.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw2.tween_property(_edge_pivot, "rotation", target_rot, 0.070)
+		tw2.tween_property(self, "position", start_world + slide_delta, 0.070)
+		await tw2.finished
+
+	if not is_inside_tree():
+		return
 
 	grid_pos = next_grid
 	visual_state.roll_in_place(dir)
 	_reset_pivot_transform()
 	position = grid_to_world(grid_pos)
 	_refresh_visuals()
+	step_landed.emit(grid_pos, step_index, is_final)
+
+	if is_final and not reduced_motion:
+		_cube_body.scale = Vector3(1.05, 0.93, 1.05)
+		var settle := create_tween()
+		settle.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		settle.tween_property(_cube_body, "scale", Vector3.ONE, 0.09)
+		await settle.finished
+		if not is_inside_tree():
+			return
 
 
 func animate_in_place_pivot(dir: Vector2i) -> void:
@@ -327,6 +361,8 @@ func animate_in_place_pivot(dir: Vector2i) -> void:
 	tw.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(_cube_body, "rotation", target_rot, 0.18)
 	await tw.finished
+	if not is_inside_tree():
+		return
 
 	visual_state.roll_in_place(dir)
 	_reset_pivot_transform()

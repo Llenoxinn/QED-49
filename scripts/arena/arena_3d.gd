@@ -3,6 +3,7 @@ extends Node3D
 
 signal cell_clicked(grid_pos: Vector2i)
 signal cube_clicked(player_idx: int, die_idx: int)
+signal cube_step_landed(player_idx: int, die_idx: int, grid_pos: Vector2i, step_index: int, is_final: bool)
 
 const CELL_STEP := 1.09
 const SLAB_SIZE := 0.97
@@ -10,11 +11,14 @@ const SLAB_HEIGHT := 0.15
 const ICON_QUAD_SIZE := 0.62
 const WORN_DECAL := preload("res://assets/shaders/worn_decal.gdshader")
 
+var reduced_motion: bool = false
+
 var _camera: Camera3D
 var _slabs_root: Node3D
 var _fleet_root: Node3D
 var _path_markers_root: Node3D
 
+var _slab_holders: Array[Node3D] = []
 var _slab_shader_mats: Array[ShaderMaterial] = []
 var _slab_icon_mats: Array[ShaderMaterial] = []
 var _waypoint_labels: Array[Label3D] = []
@@ -96,6 +100,7 @@ func _build_monolith_grid() -> void:
 	_path_markers_root.name = "PathMarkersRoot"
 	add_child(_path_markers_root)
 
+	_slab_holders.clear()
 	_slab_shader_mats.clear()
 	_slab_icon_mats.clear()
 
@@ -112,6 +117,7 @@ func _build_monolith_grid() -> void:
 			var slab_holder := Node3D.new()
 			slab_holder.position = wpos
 			_slabs_root.add_child(slab_holder)
+			_slab_holders.append(slab_holder)
 
 			# Slate side skirt
 			var base_block := MeshInstance3D.new()
@@ -169,7 +175,32 @@ func _build_fleet_rigs() -> void:
 			rig.name = "Cube_" + id_str
 			_fleet_root.add_child(rig)
 			rig.setup(p, d, id_str, Vector2i.ZERO, DiceState.new(), CELL_STEP, p == 0)
+			rig.reduced_motion = reduced_motion
+			rig.step_landed.connect(_on_cube_step_landed.bind(p, d))
 			_fleet_rigs[p].append(rig)
+
+
+func set_reduced_motion(val: bool) -> void:
+	reduced_motion = val
+	for p in range(2):
+		for rig in _fleet_rigs[p]:
+			(rig as CubeRig3D).reduced_motion = val
+
+
+func _on_cube_step_landed(gp: Vector2i, step_index: int, is_final: bool, player_idx: int, die_idx: int) -> void:
+	if not reduced_motion and gp.x >= 0 and gp.x < BoardState.SIZE and gp.y >= 0 and gp.y < BoardState.SIZE:
+		var idx := gp.y * BoardState.SIZE + gp.x
+		if idx < _slab_holders.size():
+			var holder := _slab_holders[idx]
+			if holder.has_meta("recoil_tw"):
+				var prev_tw: Tween = holder.get_meta("recoil_tw")
+				if prev_tw != null and prev_tw.is_valid():
+					prev_tw.kill()
+			var tw := holder.create_tween()
+			holder.set_meta("recoil_tw", tw)
+			tw.tween_property(holder, "position:y", -0.032, 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(holder, "position:y", 0.0, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	cube_step_landed.emit(player_idx, die_idx, gp, step_index, is_final)
 
 
 func rebuild_from_match(match_state: MatchState, p0_reveal: bool, p1_reveal: bool) -> void:
