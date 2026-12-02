@@ -21,6 +21,13 @@ func _ready() -> void:
 	_build_clips()
 
 
+func _exit_tree() -> void:
+	for p in _players:
+		p.stop()
+		p.stream = null
+	_clips.clear()
+
+
 func _next_noise() -> float:
 	_noise_seed = (_noise_seed * 1103515245 + 12345) & 0x7fffffff
 	return (float(_noise_seed) / float(0x3fffffff)) - 1.0
