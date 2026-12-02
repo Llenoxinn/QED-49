@@ -110,9 +110,9 @@ Tracked in pure `DiceState` (`top, bottom, north, south, east, west`):
 - **M2. 3D Perspective Studio Arena & Edge-Pivot Cube Rolling.**
   - Build `Arena3D.tscn` (`Camera3D` perspective `fov = 34°`, 49 slate slabs, chalk RPS decals, raycast tile picking) + `CubeRig3D.tscn` (edge-hinge 90° roll tween) + `BroadcastHUD.tscn` (dashed contestant callout, speech-bubble arrow ribbon, `출발 / ROLL` pedestal).
   - **Done when:** A full round plays smoothly in 3D perspective with keyboard and mouse step queuing, physical cube rolling, and bottom-face reveal.
-- **M3. Interactive 3D Net Fold Lab & 15s Challenge Keypad.**
-  - Build Memorize Phase 3D folding cross-net (`0%` flat net ↔ `100%` sealed 3D cube) + anchor markers + `ChallengeBank` + 15s Keypad Lockdown overlay + 5 Perks.
-  - **Done when:** Memorize → Blind Roll → `⋄` Keypad Challenge → Perk use works end-to-end, and 200 seeded challenge rolls pass deterministic integer checks.
+- **M3. Interactive 3D Net Fold Lab & 15s Challenge Keypad.** *(Done)*
+  - Built `ChallengeBank` (250 seeded deterministic integer tests across custom `a ⋄ b`, sequences, modular arithmetic, linear proofs), `MatchState` round-operator lifecycle, `MemorizeLab3D` (`SubViewport` 6-hinge cross-net + `Peek` integration + face anchors), `ChallengeKeypad` (15s terminal + graded verdict), KR/JP tactile motion pass (`reduced_motion`), and procedural `SoundBank` WAV SFX.
+  - **Done when:** Memorize → Blind Roll → `⋄` Keypad Challenge → Perk use works end-to-end, and 200+ seeded challenge rolls pass deterministic integer checks.
 - **M4. AI Tiers, 5-Round Match Loop & Endings.**
   - Add *Cadet / Scholar / Elite* AI, 5-round progression, Local 2P privacy curtain, and Ending Title Cards (*Fleet Commander*, *Net Master*, *Challenger's Prize*, *The Forgotten Net*).
   - **Done when:** Full Best-of-5 matches complete cleanly in Solo vs. AI and Local 2P.

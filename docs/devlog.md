@@ -4,6 +4,20 @@ Newest entry at the top (`AGENTS.md` M3, W8).
 
 ---
 
+## 2026-12-02 (Session 7) — KR/JP Motion Pass, Procedural SFX & Milestone 3
+- **Model:** Gemini Execution + Planning
+- **Done:**
+  - **Track A (KR/JP Motion & Game Feel):** Two-beat weighted cube roll & slab recoil, `CPUParticles3D` chalk landing puffs, cube selection hop & reticle breath, staggered diagonal `blind_mix` lockdown sweep across all 6 cubes, `-130°` bottom-face landing reveal lift + damped `Camera3D` micro-impact, speech-bubble arrow pop & live step consumption, animated pen-stroke `Tally` & `TickBox`, rubber-stamp slams (`To move`, ready `출발`, bottom `○/—/×` `OutcomeStamp`), *University War* `CutInStrip` banners, step-count slot flip, urgent countdown beat, card phase slip, and persisted `Motion: full / reduced` toggle.
+  - **Track B (Offline Procedural Audio):** Added `SoundBank` (`scripts/audio/sound_bank.gd`) synthesizing 13 in-memory 16-bit `22050 Hz` `AudioStreamWAV` clips across a 6-voice player pool (`clack`, `chalk_tick`, `chalk_undo`, `paper_flip`, `stamp_thump`, `tally_scratch`, result chimes/tap/thud, timer ticks, `keypad_press`, `fanfare`), wired into `ArenaMatch` + `BroadcastHUD` with persisted `M` sound toggle.
+  - **Track C (Milestone 3):** Added pure `ChallengeBank` (`a ⋄ b` round operators, sequences, modular arithmetic, quick linear proofs; 250 seeded integer checks), `MatchState` operator lifecycle, `MemorizeLab3D` (`SubViewport` 6-hinge origami cross-net + `F` toggle + orbit drag + face anchors + `Peek` perk view), and 15s `ChallengeKeypad` terminal with graded verdict beat. Re-subsetted EN/KO/JA fonts cleanly.
+  - **Verification:** Inspected 1920×1080 GL Compatibility captures (`memorize_lab`, `path_stamp`, `challenge_keypad`), cleared row-G skirt with `OutcomeStamp`, ran W5 fresh-eyes subagent review (zero critical findings), and flushed headless test teardown cleanly (`1529 passed, 0 failed`, zero ObjectDB leaks).
+- **Stopped at:** M3 + KR/JP motion + procedural SFX complete and verified.
+- **Open decisions:**
+  1. KO/JA copy across M3 strings still awaits native-speaker review before release.
+- **Next step:** On "go M4", implement tiered `AIController` (*Cadet / Scholar / Elite*), Local 2P Memorize privacy curtain, and Ending Title Cards.
+
+---
+
 ## 2026-11-28 (Session 6d) — English, Korean and Japanese
 - **Model:** Claude Opus 5.5
 - **Done:**
