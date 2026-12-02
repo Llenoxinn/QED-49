@@ -26,6 +26,8 @@ var _waypoint_labels: Array[Label3D] = []
 var _fleet_rigs: Array = [[], []]
 var _rps_textures: Dictionary = {}
 var _slab_shader: Shader
+var _chalk_puffs: Array[CPUParticles3D] = []
+var _puff_cursor: int = 0
 
 
 func _ready() -> void:
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_setup_studio_environment()
 	_build_monolith_grid()
 	_build_fleet_rigs()
+	_build_chalk_puff_pool()
 
 
 func grid_to_world(gp: Vector2i) -> Vector3:
@@ -187,6 +190,54 @@ func set_reduced_motion(val: bool) -> void:
 			(rig as CubeRig3D).reduced_motion = val
 
 
+func _build_chalk_puff_pool() -> void:
+	_chalk_puffs.clear()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.06, 0.06)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = UWPalette.ICON_CHALK
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	quad.material = mat
+
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(1, 1, 1, 0.78), Color(1, 1, 1, 0.0)])
+
+	for i in range(3):
+		var p := CPUParticles3D.new()
+		p.name = "ChalkPuff_%d" % i
+		p.mesh = quad
+		p.one_shot = true
+		p.emitting = false
+		p.explosiveness = 0.92
+		p.amount = 10
+		p.lifetime = 0.28
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.30, 0.02, 0.30)
+		p.direction = Vector3(0.0, 0.65, 0.0)
+		p.spread = 115.0
+		p.initial_velocity_min = 0.9
+		p.initial_velocity_max = 1.5
+		p.gravity = Vector3(0.0, -3.2, 0.0)
+		p.damping_min = 2.0
+		p.damping_max = 3.5
+		p.color_ramp = ramp
+		add_child(p)
+		_chalk_puffs.append(p)
+
+
+func _spawn_chalk_puff(gp: Vector2i) -> void:
+	if reduced_motion or _chalk_puffs.is_empty():
+		return
+	var p := _chalk_puffs[_puff_cursor % _chalk_puffs.size()]
+	_puff_cursor += 1
+	p.position = grid_to_world(gp) + Vector3(0.0, 0.03, 0.0)
+	p.restart()
+	p.emitting = true
+
+
 func _on_cube_step_landed(gp: Vector2i, step_index: int, is_final: bool, player_idx: int, die_idx: int) -> void:
 	if not reduced_motion and gp.x >= 0 and gp.x < BoardState.SIZE and gp.y >= 0 and gp.y < BoardState.SIZE:
 		var idx := gp.y * BoardState.SIZE + gp.x
@@ -200,6 +251,7 @@ func _on_cube_step_landed(gp: Vector2i, step_index: int, is_final: bool, player_
 			holder.set_meta("recoil_tw", tw)
 			tw.tween_property(holder, "position:y", -0.032, 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(holder, "position:y", 0.0, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_spawn_chalk_puff(gp)
 	cube_step_landed.emit(player_idx, die_idx, gp, step_index, is_final)
 
 

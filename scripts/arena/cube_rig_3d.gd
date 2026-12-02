@@ -35,6 +35,9 @@ var _icon_mats: Dictionary = {} # key -> ShaderMaterial
 var _icon_meshes: Dictionary = {} # key -> MeshInstance3D
 var _rps_textures: Dictionary = {}
 var _face_shader: Shader
+var _is_rolling: bool = false
+var _hop_tw: Tween
+var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
@@ -201,9 +204,34 @@ func _build_rig() -> void:
 
 
 func set_selected(sel: bool) -> void:
+	var became_selected := sel and not is_selected
 	is_selected = sel
 	if is_node_ready():
-		_select_brackets.visible = sel
+		_select_brackets.visible = sel and not _is_rolling
+		if not sel:
+			_pulse_time = 0.0
+			_select_brackets.scale = Vector3.ONE
+		elif became_selected and not reduced_motion and not _is_rolling:
+			_play_selection_hop()
+
+
+func _play_selection_hop() -> void:
+	if _hop_tw != null and _hop_tw.is_valid():
+		_hop_tw.kill()
+	_cube_body.position.y = HALF_SIZE
+	_hop_tw = create_tween()
+	_hop_tw.tween_property(_cube_body, "position:y", HALF_SIZE + 0.085, 0.065).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_hop_tw.tween_property(_cube_body, "position:y", HALF_SIZE, 0.085).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _process(delta: float) -> void:
+	if is_selected and _select_brackets != null and _select_brackets.visible and not reduced_motion:
+		_pulse_time += delta * 4.5
+		var s := 1.0175 + 0.0175 * sin(_pulse_time)
+		_select_brackets.scale = Vector3(s, 1.0, s)
+	elif _select_brackets != null and _select_brackets.scale != Vector3.ONE:
+		_select_brackets.scale = Vector3.ONE
+		_pulse_time = 0.0
 
 
 func set_reveal_mode(reveal: bool) -> void:
@@ -213,6 +241,7 @@ func set_reveal_mode(reveal: bool) -> void:
 
 
 func sync_from_match(new_pos: Vector2i, new_state: DiceState, reveal: bool) -> void:
+	_is_rolling = false
 	grid_pos = new_pos
 	visual_state = new_state.clone()
 	reveal_faces = reveal
@@ -223,6 +252,8 @@ func sync_from_match(new_pos: Vector2i, new_state: DiceState, reveal: bool) -> v
 
 
 func _reset_pivot_transform() -> void:
+	if _hop_tw != null and _hop_tw.is_valid():
+		_hop_tw.kill()
 	if _edge_pivot != null:
 		_edge_pivot.position = Vector3.ZERO
 		_edge_pivot.rotation = Vector3.ZERO
@@ -278,11 +309,15 @@ func _refresh_visuals() -> void:
 
 
 func animate_roll_path(dirs: Array[Vector2i]) -> void:
+	_is_rolling = true
+	if _hop_tw != null and _hop_tw.is_valid():
+		_hop_tw.kill()
 	_select_brackets.visible = false
 	for i in range(dirs.size()):
 		await animate_single_step(dirs[i], i, i == dirs.size() - 1)
 		if not is_inside_tree():
 			return
+	_is_rolling = false
 	_select_brackets.visible = is_selected
 
 
@@ -347,6 +382,7 @@ func animate_single_step(dir: Vector2i, step_index: int = 0, is_final: bool = tr
 
 
 func animate_in_place_pivot(dir: Vector2i) -> void:
+	_is_rolling = true
 	var target_rot := Vector3.ZERO
 	if dir == DiceState.DIR_SOUTH:
 		target_rot.x = PI * 0.5
@@ -364,6 +400,7 @@ func animate_in_place_pivot(dir: Vector2i) -> void:
 	if not is_inside_tree():
 		return
 
+	_is_rolling = false
 	visual_state.roll_in_place(dir)
 	_reset_pivot_transform()
 	_refresh_visuals()
