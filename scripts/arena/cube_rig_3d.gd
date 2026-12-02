@@ -465,3 +465,50 @@ func animate_in_place_pivot(dir: Vector2i) -> void:
 	visual_state.roll_in_place(dir)
 	_reset_pivot_transform()
 	_refresh_visuals()
+
+
+func animate_landing_reveal(_delta: int) -> void:
+	if not is_inside_tree() or not is_node_ready():
+		return
+	_is_rolling = true
+	_select_brackets.visible = false
+	if _hop_tw != null and _hop_tw.is_valid():
+		_hop_tw.kill()
+
+	var bsmat: ShaderMaterial = _face_mats["bottom"]
+	var bimat: ShaderMaterial = _icon_mats["bottom"]
+	var bimesh: MeshInstance3D = _icon_meshes["bottom"]
+	bsmat.set_shader_parameter("blind_mix", 0.0)
+	bimat.set_shader_parameter("opacity", 1.0)
+	bimesh.visible = true
+
+	if reduced_motion:
+		var tw_rm := create_tween()
+		tw_rm.tween_property(_cube_body, "position:y", HALF_SIZE + 0.12, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw_rm.tween_interval(0.15)
+		tw_rm.tween_property(_cube_body, "position:y", HALF_SIZE, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await tw_rm.finished
+	else:
+		var tw_up := create_tween().set_parallel(true)
+		tw_up.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw_up.tween_property(_cube_body, "position:y", HALF_SIZE + 0.46, 0.14)
+		tw_up.tween_property(_cube_body, "rotation:x", deg_to_rad(-130.0), 0.14)
+		await tw_up.finished
+		if not is_inside_tree():
+			return
+
+		await get_tree().create_timer(0.34).timeout
+		if not is_inside_tree():
+			return
+
+		var tw_down := create_tween().set_parallel(true)
+		tw_down.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw_down.tween_property(_cube_body, "position:y", HALF_SIZE, 0.13)
+		tw_down.tween_property(_cube_body, "rotation:x", 0.0, 0.13)
+		await tw_down.finished
+
+	if not is_inside_tree():
+		return
+	_is_rolling = false
+	_reset_pivot_transform()
+	_refresh_visuals()

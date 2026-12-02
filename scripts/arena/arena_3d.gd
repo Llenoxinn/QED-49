@@ -10,10 +10,13 @@ const SLAB_SIZE := 0.97
 const SLAB_HEIGHT := 0.15
 const ICON_QUAD_SIZE := 0.62
 const WORN_DECAL := preload("res://assets/shaders/worn_decal.gdshader")
+const CAMERA_BASE_POS := Vector3(0.0, 11.45, 9.85)
+const CAMERA_BASE_TARGET := Vector3(0.0, -0.18, -0.24)
 
 var reduced_motion: bool = false
 
 var _camera: Camera3D
+var _cam_tw: Tween
 var _slabs_root: Node3D
 var _fleet_root: Node3D
 var _path_markers_root: Node3D
@@ -89,9 +92,9 @@ func _setup_studio_environment() -> void:
 	_camera.name = "StudioCamera3D"
 	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_camera.fov = 33.5
-	_camera.position = Vector3(0.0, 11.45, 9.85)
+	_camera.position = CAMERA_BASE_POS
 	add_child(_camera)
-	_camera.look_at(Vector3(0.0, -0.18, -0.24), Vector3.UP)
+	_camera.look_at(CAMERA_BASE_TARGET, Vector3.UP)
 
 
 func _build_monolith_grid() -> void:
@@ -362,6 +365,41 @@ func animate_move(player_idx: int, die_idx: int, dirs: Array[Vector2i]) -> void:
 func animate_pivot(player_idx: int, die_idx: int, dir: Vector2i) -> void:
 	var rig: CubeRig3D = _fleet_rigs[player_idx][die_idx]
 	await rig.animate_in_place_pivot(dir)
+
+
+func play_camera_impact(intensity: float = 0.045) -> void:
+	if reduced_motion or _camera == null or not is_inside_tree():
+		return
+	if _cam_tw != null and _cam_tw.is_valid():
+		_cam_tw.kill()
+	_camera.position = CAMERA_BASE_POS
+	_cam_tw = create_tween()
+	_cam_tw.tween_property(_camera, "position", CAMERA_BASE_POS + Vector3(intensity, -intensity * 0.6, 0.0), 0.03)
+	_cam_tw.tween_property(_camera, "position", CAMERA_BASE_POS + Vector3(-intensity * 0.6, intensity * 0.4, 0.0), 0.04)
+	_cam_tw.tween_property(_camera, "position", CAMERA_BASE_POS, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func play_round_intro_glide() -> void:
+	if _camera == null or not is_inside_tree():
+		return
+	if _cam_tw != null and _cam_tw.is_valid():
+		_cam_tw.kill()
+	if reduced_motion:
+		_camera.position = CAMERA_BASE_POS
+		return
+	_camera.position = CAMERA_BASE_POS + Vector3(0.0, 0.35, 0.45)
+	_cam_tw = create_tween()
+	_cam_tw.tween_property(_camera, "position", CAMERA_BASE_POS, 0.40).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func animate_landing_reveal(player_idx: int, die_idx: int, landing_pos: Vector2i, delta: int) -> void:
+	flash_landing_slab(landing_pos, delta)
+	if delta > 0:
+		play_camera_impact(0.035)
+	elif delta < 0:
+		play_camera_impact(0.055)
+	var rig: CubeRig3D = _fleet_rigs[player_idx][die_idx]
+	await rig.animate_landing_reveal(delta)
 
 
 func flash_landing_slab(gp: Vector2i, delta: int) -> void:

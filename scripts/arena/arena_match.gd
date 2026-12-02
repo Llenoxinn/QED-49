@@ -12,6 +12,7 @@ var hud: BroadcastHUD
 var _is_animating: bool = false
 var _phase_timer: float = 90.0
 var _peek_timer: float = 0.0
+var _pending_reveal: Dictionary = {}
 # The status line is stored untranslated (key + args) so a language switch re-renders it.
 var _status_key: String = ""
 var _status_args: Array = []
@@ -42,10 +43,12 @@ func start_new_match(seed_val: int = 0) -> void:
 
 
 func _sync_full_round_view() -> void:
+	_pending_reveal.clear()
 	var cfg := match_state.get_round_config()
 	_phase_timer = float(cfg["mem"])
 	var show_all_memorize := (match_state.phase == MatchState.Phase.MEMORIZE) or practice_show_faces
 	arena_3d.rebuild_from_match(match_state, show_all_memorize, show_all_memorize)
+	arena_3d.play_round_intro_glide()
 	_set_status("Memorize phase: study the cube faces, then press Space to lock in.")
 	_refresh_ui()
 
@@ -230,6 +233,8 @@ func _on_pivot_dir_requested(dir: Vector2i) -> void:
 		_is_animating = true
 		_refresh_ui()
 		await arena_3d.animate_pivot(p, d, dir)
+		if not is_inside_tree():
+			return
 		_is_animating = false
 		if match_state.phase == MatchState.Phase.REACTION_WINDOW:
 			match_state.finalize_turn_scoring()
@@ -269,6 +274,8 @@ func _on_roll_requested() -> void:
 	_is_animating = true
 	_refresh_ui()
 	await arena_3d.animate_move(moving_player, moving_die, dirs_copy)
+	if not is_inside_tree():
+		return
 	match_state.commit_move(dirs_copy)
 	_is_animating = false
 	_after_turn_resolved()
@@ -294,10 +301,38 @@ func _on_turn_scored(
 		DiceState.symbol_name(tile_sym),
 		tag,
 	])
+	_pending_reveal = {
+		"player_idx": player_idx,
+		"die_idx": die_idx,
+		"pos": match_state.pending_landing_pos,
+		"bottom_sym": bottom_sym,
+		"tile_sym": tile_sym,
+		"delta": delta,
+	}
 	arena_3d.flash_landing_slab(match_state.pending_landing_pos, delta)
 
 
+func _play_pending_reveal() -> void:
+	if _pending_reveal.is_empty():
+		return
+	var rev := _pending_reveal
+	_pending_reveal = {}
+	await arena_3d.animate_landing_reveal(
+		int(rev["player_idx"]),
+		int(rev["die_idx"]),
+		rev["pos"] as Vector2i,
+		int(rev["delta"])
+	)
+
+
 func _after_turn_resolved() -> void:
+	if not _pending_reveal.is_empty():
+		_is_animating = true
+		_refresh_ui()
+		await _play_pending_reveal()
+		if not is_inside_tree():
+			return
+		_is_animating = false
 	if match_state.phase == MatchState.Phase.SELECT_AND_PATH:
 		_phase_timer = match_state.current_turn_seconds
 	_refresh_ui()
@@ -323,6 +358,8 @@ func _maybe_trigger_bot_turn() -> void:
 	_is_animating = true
 	_refresh_ui()
 	await get_tree().create_timer(0.45).timeout
+	if not is_inside_tree():
+		return
 	_is_animating = false
 	if match_state.phase != MatchState.Phase.SELECT_AND_PATH or match_state.active_player != 1:
 		return
@@ -344,8 +381,9 @@ func _on_roll_requested_async_bot(dirs: Array[Vector2i]) -> void:
 	_is_animating = true
 	_refresh_ui()
 	await arena_3d.animate_move(moving_player, moving_die, dirs)
+	if not is_inside_tree():
+		return
 	match_state.commit_move(dirs)
-	_is_animating = false
 
 	if match_state.phase == MatchState.Phase.CHALLENGE_LOCKDOWN:
 		match_state.resolve_challenge(match_state.rng.randf() < 0.65)
@@ -354,6 +392,10 @@ func _on_roll_requested_async_bot(dirs: Array[Vector2i]) -> void:
 			match_state.use_reaction_perk(PerkSystem.Perk.SHIELD)
 		match_state.finalize_turn_scoring()
 
+	await _play_pending_reveal()
+	if not is_inside_tree():
+		return
+	_is_animating = false
 	if match_state.phase == MatchState.Phase.SELECT_AND_PATH:
 		_phase_timer = match_state.current_turn_seconds
 	_refresh_ui()
