@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_match_state_and_perks()
 	_test_m2_arena_scene_wiring()
 	await _test_sound_bank()
+	_test_memorize_lab_3d()
 	_test_i18n()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
@@ -363,6 +364,21 @@ func _test_sound_bank() -> void:
 	await process_frame
 
 
+func _test_memorize_lab_3d() -> void:
+	var lab := MemorizeLab3D.new()
+	root.add_child(lab)
+	var m := MatchState.create_new(4917, false)
+	lab.set_net_context(m.initial_nets[0], 0, 0, 1, str(m.round_operator["formula"]), false)
+	lab.set_fold(0.0)
+	_expect(is_zero_approx((lab._hinges["north"] as Node3D).rotation.x), "Unfolded lab sets hinge angle to 0")
+	lab.set_fold(1.0)
+	_expect(is_equal_approx((lab._hinges["north"] as Node3D).rotation.x, -PI * 0.5), "Folded lab sets North hinge to -PI/2")
+	_expect(is_equal_approx((lab._hinges["bottom"] as Node3D).rotation.x, PI * 0.5), "Folded lab sets Bottom hinge to +PI/2")
+	lab._toggle_anchor("bottom")
+	_expect((lab._anchor_rings["bottom"] as MeshInstance3D).visible, "Anchor chip toggles 3D anchor pin")
+	lab.free()
+
+
 # Every UI string exists in en/ko/ja with the same placeholders, and the bundled fonts
 # (with their Japanese fallbacks) can draw every character of it.
 func _test_i18n() -> void:
@@ -401,7 +417,7 @@ func _test_i18n() -> void:
 
 	# Every literal tr("...") key in the scripts must exist, or that text silently stays English.
 	var re := RegEx.create_from_string(r'\btr\("((?:[^"\\]|\\.)*)"\)')
-	for path in ["res://scripts/ui/broadcast_hud.gd", "res://scripts/arena/arena_match.gd"]:
+	for path in ["res://scripts/ui/broadcast_hud.gd", "res://scripts/arena/arena_match.gd", "res://scripts/ui/memorize_lab_3d.gd"]:
 		for m in re.search_all(FileAccess.get_file_as_string(path)):
 			var key := m.get_string(1)
 			_expect(keys.has(key), "tr key in %s exists in strings.csv: %s" % [path.get_file(), key])

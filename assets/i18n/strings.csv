@@ -64,3 +64,11 @@ Motion: full,Motion: full,모션: 전체,演出: 標準
 Motion: reduced,Motion: reduced,모션: 축소,演出: 控えめ
 Sound: on (M),Sound: on (M),소리: 켜짐 (M),音: オン (M)
 Sound: off (M),Sound: off (M),소리: 꺼짐 (M),音: オフ (M)
+Cube net,Cube net,전개도,展開図
+Shared net,Shared net,공통 전개도,共通展開図
+2 nets,2 nets,전개도 2종,展開図2種
+3 nets,3 nets,전개도 3종,展開図3種
+Fold (F),Fold (F),접기 (F),たたむ (F)
+Unfold (F),Unfold (F),펼치기 (F),ひらく (F)
+Peek net,Peek net,엿보기 전개도,のぞき見展開図
+Anchor,Anchor,기준면,基準面
