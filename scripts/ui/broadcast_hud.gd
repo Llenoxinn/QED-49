@@ -177,6 +177,25 @@ class GradeMark extends Control:
 			draw_line(mid + Vector2(-15, 0), mid + Vector2(15, 0), ink, 4.0, true)
 
 
+## Paper cut-in strip: crisp exam-paper banner with 4px rules and diagonal corner strokes.
+class CutInStrip extends Control:
+	var accent: Color = UWPalette.INK_PRIMARY
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), UWPalette.PAPER_WHITE, true)
+		draw_rect(Rect2(0, 0, size.x, 4), accent, true)
+		draw_rect(Rect2(0, size.y - 4, size.x, 4), accent, true)
+		draw_line(Vector2(0, 4), Vector2(0, size.y - 4), UWPalette.INK_PRIMARY, 1.5, true)
+		draw_line(Vector2(size.x, 4), Vector2(size.x, size.y - 4), UWPalette.INK_PRIMARY, 1.5, true)
+		for i in range(3):
+			var ox := 14.0 + float(i) * 10.0
+			draw_line(Vector2(ox, 10), Vector2(ox - 8.0, size.y - 10), Color(UWPalette.INK_TECHNICAL, 0.25), 1.5, true)
+			draw_line(Vector2(size.x - ox, 10), Vector2(size.x - ox + 8.0, size.y - 10), Color(UWPalette.INK_TECHNICAL, 0.25), 1.5, true)
+
+
 ## Exam answer-choice mark: a printed digit in a circle (the bundled fonts have no ①②③).
 class ChoiceMark extends Control:
 	var digit := 1
@@ -247,6 +266,13 @@ var _outcome_cube_icon: TextureRect
 var _outcome_slab_icon: TextureRect
 var _outcome_lbl: Label
 var _outcome_tw: Tween
+
+# Paper cut-in banner overlay
+var _cutin_host: Control
+var _cutin_strip: CutInStrip
+var _cutin_title: Label
+var _cutin_sub: Label
+var _cutin_tw: Tween
 
 # Question card (left column) and controls (right column)
 var _phase_over: Label
@@ -392,6 +418,42 @@ func _build_hud() -> void:
 	right.add_child(_build_controls())
 
 	_build_outcome_stamp(root)
+	_build_cutin_banner(root)
+
+
+func _build_cutin_banner(root: Control) -> void:
+	_cutin_host = Control.new()
+	_cutin_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cutin_host.anchor_left = 0.5
+	_cutin_host.anchor_right = 0.5
+	_cutin_host.anchor_top = 0.44
+	_cutin_host.anchor_bottom = 0.44
+	_cutin_host.offset_left = -410
+	_cutin_host.offset_right = 410
+	_cutin_host.offset_top = -52
+	_cutin_host.offset_bottom = 52
+	_cutin_host.visible = false
+	root.add_child(_cutin_host)
+
+	_cutin_strip = CutInStrip.new()
+	_cutin_strip.size = Vector2(820, 104)
+	_cutin_host.add_child(_cutin_strip)
+
+	var v := _vbox(4)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cutin_strip.add_child(v)
+
+	_cutin_title = _label("", _font_bold, 32, UWPalette.INK_PRIMARY)
+	_cutin_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cutin_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_cutin_title)
+
+	_cutin_sub = _label("", _font_hand, 24, UWPalette.INK_TECHNICAL)
+	_cutin_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cutin_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(_cutin_sub)
 
 
 func _build_outcome_stamp(root: Control) -> void:
@@ -900,6 +962,37 @@ func show_outcome_stamp(bottom_sym: int, tile_sym: int, delta: int, team_idx: in
 	_outcome_tw.tween_interval(0.25 if reduced_motion else 0.55)
 	_outcome_tw.tween_property(_outcome_stamp, "modulate:a", 0.0, 0.10 if reduced_motion else 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_outcome_tw.tween_callback(func() -> void: _outcome_stamp.visible = false)
+
+
+func show_cutin(title: String, subtitle: String, accent: Color = UWPalette.INK_PRIMARY) -> void:
+	if _cutin_host == null or not is_inside_tree():
+		return
+	if _cutin_tw != null and _cutin_tw.is_valid():
+		_cutin_tw.kill()
+
+	_cutin_strip.accent = accent
+	_cutin_strip.queue_redraw()
+	_cutin_title.text = title
+	_cutin_sub.text = subtitle
+	_cutin_sub.add_theme_color_override("font_color", accent)
+	_cutin_host.visible = true
+
+	_cutin_tw = create_tween()
+	if reduced_motion:
+		_cutin_strip.position.x = 0.0
+		_cutin_strip.modulate.a = 0.0
+		_cutin_tw.tween_property(_cutin_strip, "modulate:a", 1.0, 0.08)
+		_cutin_tw.tween_interval(0.22)
+		_cutin_tw.tween_property(_cutin_strip, "modulate:a", 0.0, 0.10)
+	else:
+		_cutin_strip.position.x = -120.0
+		_cutin_strip.modulate.a = 0.0
+		_cutin_tw.tween_property(_cutin_strip, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_QUINT).set_ease(Tween.EASE_OUT)
+		_cutin_tw.parallel().tween_property(_cutin_strip, "modulate:a", 1.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_cutin_tw.tween_interval(0.48)
+		_cutin_tw.tween_property(_cutin_strip, "position:x", 120.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_cutin_tw.parallel().tween_property(_cutin_strip, "modulate:a", 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_cutin_tw.tween_callback(func() -> void: _cutin_host.visible = false)
 
 
 func _rebuild_speech_arrows(queued: Array[Vector2i], req: int, arrow_col: Color) -> void:

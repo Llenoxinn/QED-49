@@ -13,6 +13,7 @@ var _is_animating: bool = false
 var _phase_timer: float = 90.0
 var _peek_timer: float = 0.0
 var _pending_reveal: Dictionary = {}
+var _pending_cutin: Dictionary = {}
 # The status line is stored untranslated (key + args) so a language switch re-renders it.
 var _status_key: String = ""
 var _status_args: Array = []
@@ -39,11 +40,14 @@ func _ready() -> void:
 func start_new_match(seed_val: int = 0) -> void:
 	match_state = MatchState.create_new(seed_val, false)
 	match_state.turn_scored.connect(_on_turn_scored)
+	match_state.round_won.connect(_on_round_won)
+	match_state.match_won.connect(_on_match_won)
 	_sync_full_round_view()
 
 
 func _sync_full_round_view() -> void:
 	_pending_reveal.clear()
+	_pending_cutin.clear()
 	var cfg := match_state.get_round_config()
 	_phase_timer = float(cfg["mem"])
 	var show_all_memorize := (match_state.phase == MatchState.Phase.MEMORIZE) or practice_show_faces
@@ -51,6 +55,8 @@ func _sync_full_round_view() -> void:
 	arena_3d.play_round_intro_glide()
 	_set_status("Memorize phase: study the cube faces, then press Space to lock in.")
 	_refresh_ui()
+	var round_title := tr("Round %d of %d, %s") % [match_state.round_number, MatchState.MAX_ROUNDS, tr(str(cfg["name"]))]
+	hud.show_cutin(round_title, tr("Memorize your fleet."), UWPalette.INK_PRIMARY)
 
 
 func _wire_signals() -> void:
@@ -154,6 +160,12 @@ func _on_lock_in_memorize() -> void:
 	if not practice_show_faces:
 		arena_3d.play_lockdown_sweep(true)
 	_refresh_ui()
+	var who: String = "Bot" if (vs_quick_bot and match_state.active_player == 1) else ("Red" if match_state.active_player == 0 else "Blue")
+	hud.show_cutin(
+		tr("%s to move.") % tr(who),
+		tr("Queue exactly %d steps, then press 출발.") % match_state.required_steps,
+		UWPalette.team_ink(match_state.active_player)
+	)
 	_maybe_trigger_bot_turn()
 
 
@@ -316,6 +328,26 @@ func _on_turn_scored(
 		"delta": delta,
 	}
 	arena_3d.flash_landing_slab(match_state.pending_landing_pos, delta)
+
+
+func _on_round_won(winner_idx: int, _round_number: int, wins: Array[int]) -> void:
+	if match_state.phase == MatchState.Phase.MATCH_OVER:
+		return
+	var who := "Red" if winner_idx == 0 else "Blue"
+	hud.show_cutin(
+		tr("%s wins the round.") % tr(who),
+		tr("Rounds so far: Red %d, Blue %d.") % [wins[0], wins[1]],
+		UWPalette.team_ink(winner_idx)
+	)
+
+
+func _on_match_won(winner_idx: int, _wins: Array[int]) -> void:
+	var who := "Red" if winner_idx == 0 else "Blue"
+	hud.show_cutin(
+		"Q.E.D. ■",
+		tr("%s wins the match.") % tr(who),
+		UWPalette.team_ink(winner_idx)
+	)
 
 
 func _play_pending_reveal() -> void:
