@@ -72,3 +72,14 @@ Fold (F),Fold (F),접기 (F),たたむ (F)
 Unfold (F),Unfold (F),펼치기 (F),ひらく (F)
 Peek net,Peek net,엿보기 전개도,のぞき見展開図
 Anchor,Anchor,기준면,基準面
+Binary Operator,Binary Operator,연산자,演算子
+Sequence,Sequence,수열,数列
+Modular Arithmetic,Modular Arithmetic,나머지,剰余
+Quick Proof,Quick Proof,방정식,方程式
+Evaluate the expression:,Evaluate the expression:,식의 값을 구하세요:,次の式を計算しよう:
+Find the next term:,Find the next term:,다음 항을 구하세요:,次の数を求めよう:
+Find the remainder (0 to m − 1):,Find the remainder (0 to m − 1):,나머지(0~m−1)를 구하세요:,余り(0〜m−1)を求めよう:
+Solve for the integer x:,Solve for the integer x:,정수 x를 구하세요:,整数xを求めよう:
+Submit (Enter),Submit (Enter),제출 (Enter),解答 (Enter)
+Correct! +1 Perk,Correct! +1 Perk,정답! 특전 +1,正解! パーク+1
+Missed (%d),Missed (%d),오답 (정답: %d),不正解 (正解: %d)

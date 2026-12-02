@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_m2_arena_scene_wiring()
 	await _test_sound_bank()
 	_test_memorize_lab_3d()
+	_test_challenge_keypad()
 	_test_i18n()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
@@ -379,6 +380,36 @@ func _test_memorize_lab_3d() -> void:
 	lab.free()
 
 
+func _test_challenge_keypad() -> void:
+	var kp := ChallengeKeypad.new()
+	root.add_child(kp)
+	var prob := {
+		"category_key": "Binary Operator",
+		"prompt_key": "Evaluate the expression:",
+		"expression": "2 ⋄ 3 = ?",
+		"answer": -14,
+		"uses_round_op": true,
+	}
+	kp.open_challenge(prob, "a ⋄ b = 2a − 6b", true, true)
+	_expect(kp.is_active(), "ChallengeKeypad becomes active when opened")
+	kp.press_digit("1")
+	kp.press_digit("4")
+	kp.toggle_sign()
+	_expect(kp.get_input_text() == "-14", "Keypad digits and sign toggle compose -14")
+	kp.backspace()
+	_expect(kp.get_input_text() == "-1", "Keypad backspace removes last digit")
+	kp.press_digit("4")
+	kp.submit_now()
+	_expect(not kp.is_active() and kp.get_last_result(), "ChallengeKeypad validates exact answer -14")
+	kp.open_challenge(prob, "a ⋄ b = 2a − 6b", false, true)
+	kp.press_digit("9")
+	kp.clear_input()
+	_expect(kp.get_input_text() == "", "Keypad clear resets entry")
+	kp.submit_now()
+	_expect(not kp.get_last_result(), "Empty keypad submission evaluates false")
+	kp.free()
+
+
 # Every UI string exists in en/ko/ja with the same placeholders, and the bundled fonts
 # (with their Japanese fallbacks) can draw every character of it.
 func _test_i18n() -> void:
@@ -417,10 +448,12 @@ func _test_i18n() -> void:
 
 	# Every literal tr("...") key in the scripts must exist, or that text silently stays English.
 	var re := RegEx.create_from_string(r'\btr\("((?:[^"\\]|\\.)*)"\)')
-	for path in ["res://scripts/ui/broadcast_hud.gd", "res://scripts/arena/arena_match.gd", "res://scripts/ui/memorize_lab_3d.gd"]:
+	for path in ["res://scripts/ui/broadcast_hud.gd", "res://scripts/arena/arena_match.gd", "res://scripts/ui/memorize_lab_3d.gd", "res://scripts/ui/challenge_keypad.gd"]:
 		for m in re.search_all(FileAccess.get_file_as_string(path)):
 			var key := m.get_string(1)
 			_expect(keys.has(key), "tr key in %s exists in strings.csv: %s" % [path.get_file(), key])
+	for ck in ["Binary Operator", "Sequence", "Modular Arithmetic", "Quick Proof", "Evaluate the expression:", "Find the next term:", "Find the remainder (0 to m − 1):", "Solve for the integer x:"]:
+		_expect(keys.has(ck), "ChallengeBank key exists in strings.csv: %s" % ck)
 	# Symbols the HUD writes outside the table (pivot arrows, Q.E.D. tombstone, 출발 hint).
 	for font in fonts:
 		for ch in "↑↓←→■°":
