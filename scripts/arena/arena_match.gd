@@ -4,6 +4,7 @@ extends Node
 @export var initial_seed: int = 0
 @export var practice_show_faces: bool = false
 @export var vs_quick_bot: bool = true
+var reduced_motion: bool = false
 
 var match_state: MatchState
 var arena_3d: Arena3D
@@ -32,7 +33,7 @@ func _ready() -> void:
 	hud.name = "BroadcastHUD"
 	add_child(hud)
 
-	_apply_saved_locale()
+	_apply_saved_settings()
 	_wire_signals()
 	start_new_match(initial_seed)
 
@@ -78,6 +79,7 @@ func _wire_signals() -> void:
 	hud.next_round_requested.connect(_on_next_round)
 	hud.restart_match_requested.connect(func() -> void: start_new_match(0))
 	hud.language_requested.connect(_on_language_requested)
+	hud.toggle_reduced_motion_requested.connect(_on_toggle_reduced_motion)
 
 
 func _process(delta: float) -> void:
@@ -498,23 +500,38 @@ func _status_text() -> String:
 	return tr(_status_key) % shown
 
 
-## First launch follows the OS language (if supported); afterwards the saved choice wins.
-func _apply_saved_locale() -> void:
+## First launch follows the OS language (if supported); afterwards the saved settings win.
+func _apply_saved_settings() -> void:
 	var cfg := ConfigFile.new()
 	var loc := OS.get_locale_language()
 	if cfg.load(SETTINGS_PATH) == OK:
 		loc = str(cfg.get_value("ui", "locale", loc))
+		reduced_motion = bool(cfg.get_value("ui", "reduced_motion", false))
 	TranslationServer.set_locale(loc if LOCALES.has(loc) else "en")
+	arena_3d.set_reduced_motion(reduced_motion)
+	hud.set_reduced_motion(reduced_motion)
+
+
+func _save_setting(section: String, key: String, val: Variant) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH) # missing on first save is fine
+	cfg.set_value(section, key, val)
+	var err := cfg.save(SETTINGS_PATH)
+	if err != OK:
+		push_warning("Could not save setting %s/%s (%s)" % [section, key, error_string(err)])
+
+
+func _on_toggle_reduced_motion() -> void:
+	reduced_motion = not reduced_motion
+	arena_3d.set_reduced_motion(reduced_motion)
+	hud.set_reduced_motion(reduced_motion)
+	_save_setting("ui", "reduced_motion", reduced_motion)
+	_refresh_ui()
 
 
 func _on_language_requested() -> void:
 	var cur := TranslationServer.get_locale().substr(0, 2)
 	var next := LOCALES[(LOCALES.find(cur) + 1) % LOCALES.size()]
 	TranslationServer.set_locale(next)
-	var cfg := ConfigFile.new()
-	cfg.load(SETTINGS_PATH) # missing on first save is fine
-	cfg.set_value("ui", "locale", next)
-	var err := cfg.save(SETTINGS_PATH)
-	if err != OK:
-		push_warning("Could not save language setting (%s)" % error_string(err))
+	_save_setting("ui", "locale", next)
 	_refresh_ui()

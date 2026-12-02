@@ -15,6 +15,7 @@ signal challenge_test_resolved(correct: bool)
 signal next_round_requested()
 signal restart_match_requested()
 signal language_requested()
+signal toggle_reduced_motion_requested()
 signal timer_urgent_tick()
 
 # The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
@@ -297,6 +298,7 @@ var _undo_btn: Button
 var _faces_btn: Button
 var _bot_btn: Button
 var _lang_btn: Button
+var _motion_btn: Button
 
 
 func _ready() -> void:
@@ -790,6 +792,9 @@ func _build_controls() -> PanelContainer:
 	_lang_btn = _key("")
 	_lang_btn.pressed.connect(func() -> void: language_requested.emit())
 	v.add_child(_lang_btn)
+	_motion_btn = _key("")
+	_motion_btn.pressed.connect(func() -> void: toggle_reduced_motion_requested.emit())
+	v.add_child(_motion_btn)
 	return card
 
 
@@ -907,6 +912,7 @@ func refresh_all(
 	_bot_btn.text = tr("Opponent: bot" if vs_bot else "Opponent: local player")
 	var locale := TranslationServer.get_locale().substr(0, 2)
 	_lang_btn.text = tr("Language: %s (L)") % LANGUAGE_NAMES.get(locale, "English")
+	_motion_btn.text = tr("Motion: reduced") if reduced_motion else tr("Motion: full")
 
 	_refresh_question_card(match_state, vs_bot, status_msg, is_animating)
 

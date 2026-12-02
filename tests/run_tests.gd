@@ -260,7 +260,37 @@ func _test_m2_arena_scene_wiring() -> void:
 	match_node._on_undo_requested()
 	_expect(match_node.match_state.queued_dirs.is_empty(), "Undo clears queued step cleanly")
 
+	_test_motion_and_reduced_motion(match_node)
 	match_node.free()
+
+
+func _test_motion_and_reduced_motion(match_node: ArenaMatch) -> void:
+	var orig_rm := match_node.reduced_motion
+	match_node.arena_3d.set_reduced_motion(true)
+	match_node.hud.set_reduced_motion(true)
+	_expect(match_node.arena_3d.reduced_motion and match_node.hud.reduced_motion, "reduced_motion sets on Arena3D and HUD")
+	var all_rigs_reduced := true
+	for p in range(2):
+		for rig in match_node.arena_3d._fleet_rigs[p]:
+			if not (rig as CubeRig3D).reduced_motion:
+				all_rigs_reduced = false
+	_expect(all_rigs_reduced, "reduced_motion propagates to all 6 CubeRig3D instances")
+
+	var sample_rig: CubeRig3D = match_node.arena_3d._fleet_rigs[0][0]
+	var face_mat: ShaderMaterial = sample_rig._face_mats["top"]
+	var icon_mat: ShaderMaterial = sample_rig._icon_mats["top"]
+	_expect(face_mat.get_shader_parameter("blind_mix") != null, "plaster_cube_face exposes blind_mix uniform")
+	_expect(icon_mat.get_shader_parameter("opacity") != null, "worn_decal exposes opacity uniform")
+
+	match_node.arena_3d.set_reduced_motion(false)
+	match_node.hud.set_reduced_motion(false)
+	match_node.arena_3d.play_lockdown_sweep(true)
+	match_node.hud.show_cutin("Round 1 of 5, Axiom I", "Memorize your fleet.", UWPalette.INK_PRIMARY)
+	match_node.hud.show_outcome_stamp(DiceState.Symbol.ROCK, DiceState.Symbol.SCISSORS, 1, 0)
+	_expect(match_node.hud._outcome_stamp.visible and match_node.hud._cutin_host.visible, "Stamp and cut-in run headlessly")
+
+	match_node.arena_3d.set_reduced_motion(orig_rm)
+	match_node.hud.set_reduced_motion(orig_rm)
 
 
 # Every UI string exists in en/ko/ja with the same placeholders, and the bundled fonts
