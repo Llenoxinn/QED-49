@@ -90,6 +90,7 @@ func _wire_signals() -> void:
 	hud.roll_ready_stamped.connect(func() -> void: sound_bank.play_stamp_thump())
 	hud.tally_drawn.connect(func() -> void: sound_bank.play_tally_scratch())
 	hud.timer_urgent_tick.connect(func() -> void: sound_bank.play_timer_tick(true))
+	hud.net_fold_toggled.connect(func() -> void: sound_bank.play_paper_flip())
 
 
 func _process(delta: float) -> void:
@@ -130,6 +131,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 	if event.keycode == KEY_M:
 		_on_toggle_sound()
+		return
+
+	if event.keycode == KEY_F:
+		if hud.toggle_net_fold():
+			sound_bank.play_paper_flip()
 		return
 
 	if match_state.phase == MatchState.Phase.MEMORIZE and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):

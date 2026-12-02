@@ -20,6 +20,7 @@ signal toggle_sound_requested()
 signal timer_urgent_tick()
 signal roll_ready_stamped()
 signal tally_drawn()
+signal net_fold_toggled()
 
 # The HUD is an exam answer sheet (DESIGN.md §4.2): printed 명조 type for the paper itself,
 # handwriting for what the players and the grader write on it.
@@ -286,10 +287,14 @@ var _cutin_sub: Label
 var _cutin_tw: Tween
 
 # Question card (left column) and controls (right column)
+var _memorize_lab: MemorizeLab3D
+var _lab_key := ""
+var _lab_round := -1
 var _question_card: PanelContainer
 var _question_body: VBoxContainer
 var _prev_card_phase: int = -1
 var _phase_over: Label
+var _op_hint_lbl: Label
 var _phase_title: Label
 var _phase_body: Label
 var _phase_rule: ColorRect
@@ -454,6 +459,10 @@ func _build_hud() -> void:
 	# Side columns live on the desk left and right of the board, so nothing covers play.
 	var left := _column(root, true)
 	left.add_child(_build_team_panel(0))
+	_memorize_lab = MemorizeLab3D.new()
+	_memorize_lab.visible = false
+	_memorize_lab.fold_toggled.connect(func() -> void: net_fold_toggled.emit())
+	left.add_child(_memorize_lab)
 	_spacer(left)
 	_question_card = _build_question_card()
 	left.add_child(_question_card)
@@ -743,6 +752,9 @@ func _build_question_card() -> PanelContainer:
 	card.add_child(v)
 	_phase_over = _label("", _font_print, T_BODY, UWPalette.INK_TECHNICAL)
 	v.add_child(_phase_over)
+	_op_hint_lbl = _label("", _font_bold, T_BODY, UWPalette.INK_PRIMARY)
+	_op_hint_lbl.visible = false
+	v.add_child(_op_hint_lbl)
 	_phase_title = _label("", _font_bold, T_TITLE, UWPalette.INK_PRIMARY)
 	_phase_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_phase_title)
@@ -815,6 +827,15 @@ func _on_perk_slot(p: int, s: int) -> void:
 
 func set_reduced_motion(val: bool) -> void:
 	reduced_motion = val
+	if _memorize_lab != null:
+		_memorize_lab.set_reduced_motion(val)
+
+
+func toggle_net_fold() -> bool:
+	if _memorize_lab != null and _memorize_lab.visible:
+		_memorize_lab.toggle_fold()
+		return true
+	return false
 
 
 func mark_step_consumed(step_index: int) -> void:
@@ -925,7 +946,44 @@ func refresh_all(
 	_motion_btn.text = tr("Motion: reduced") if reduced_motion else tr("Motion: full")
 	_sound_btn.text = tr("Sound: on (M)") if sound_enabled else tr("Sound: off (M)")
 
+	_refresh_memorize_lab(match_state, vs_bot)
 	_refresh_question_card(match_state, vs_bot, status_msg, is_animating)
+
+
+func _refresh_memorize_lab(ms: MatchState, vs_bot: bool) -> void:
+	if _memorize_lab == null:
+		return
+	var p := ms.active_player
+	var bot_turn := vs_bot and p == 1
+	var is_peek := ms.phase != MatchState.Phase.MEMORIZE and ms.peek_active_for_die >= 0 and not bot_turn
+	var show_lab := (ms.phase == MatchState.Phase.MEMORIZE) or is_peek
+	if show_lab != _memorize_lab.visible:
+		_memorize_lab.visible = show_lab
+		if show_lab:
+			_lab_key = ""
+			if not reduced_motion and is_inside_tree():
+				_memorize_lab.modulate.a = 0.0
+				var tw := _memorize_lab.create_tween()
+				tw.tween_property(_memorize_lab, "modulate:a", 1.0, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			else:
+				_memorize_lab.modulate.a = 1.0
+	if not show_lab:
+		return
+	var team_for_lab := p if is_peek else (0 if vs_bot else p)
+	var cfg := ms.get_round_config()
+	var distinct := 3 if ms.elite_mode else int(cfg["nets"])
+	var op_str := str(ms.round_operator.get("formula", "")) if ms.is_operator_visible() else ""
+	var lkey := "%d|%d|%d|%s|%s|%s" % [ms.round_number, team_for_lab, ms.peek_active_for_die, str(is_peek), op_str, TranslationServer.get_locale()]
+	if lkey == _lab_key:
+		return
+	var new_round := ms.round_number != _lab_round
+	_lab_round = ms.round_number
+	_lab_key = lkey
+	if is_peek:
+		_memorize_lab.set_fold(0.0)
+	var dice_arr: Array = ms.dice_states[team_for_lab] if is_peek else ms.initial_nets[team_for_lab]
+	var sel := ms.peek_active_for_die if is_peek else (0 if new_round else _memorize_lab._active_idx)
+	_memorize_lab.set_net_context(dice_arr, sel, team_for_lab, distinct, op_str, is_peek)
 
 
 func _refresh_timer(phase: int, time_left: float) -> void:
@@ -1192,6 +1250,11 @@ func _refresh_question_card(ms: MatchState, vs_bot: bool, status_msg: String, is
 	var actions: Array = [] # each: [label, Callable, is_primary]
 	var cfg := ms.get_round_config()
 	_phase_over.text = tr("Round %d of %d, %s") % [ms.round_number, MatchState.MAX_ROUNDS, tr(str(cfg["name"]))]
+	var op_formula := str(ms.round_operator.get("formula", ""))
+	var show_op_hint := ms.is_operator_visible() and op_formula != "" and (_memorize_lab == null or not _memorize_lab.visible)
+	_op_hint_lbl.visible = show_op_hint
+	if show_op_hint:
+		_op_hint_lbl.text = op_formula
 
 	match ms.phase:
 		MatchState.Phase.MEMORIZE:
