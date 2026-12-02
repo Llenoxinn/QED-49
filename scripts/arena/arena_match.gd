@@ -5,6 +5,7 @@ extends Node
 @export var practice_show_faces: bool = false
 @export var vs_quick_bot: bool = true
 var reduced_motion: bool = false
+var sound_enabled: bool = true
 
 var match_state: MatchState
 var arena_3d: Arena3D
@@ -85,6 +86,7 @@ func _wire_signals() -> void:
 	hud.restart_match_requested.connect(func() -> void: start_new_match(0))
 	hud.language_requested.connect(_on_language_requested)
 	hud.toggle_reduced_motion_requested.connect(_on_toggle_reduced_motion)
+	hud.toggle_sound_requested.connect(_on_toggle_sound)
 	hud.roll_ready_stamped.connect(func() -> void: sound_bank.play_stamp_thump())
 	hud.tally_drawn.connect(func() -> void: sound_bank.play_tally_scratch())
 	hud.timer_urgent_tick.connect(func() -> void: sound_bank.play_timer_tick(true))
@@ -105,13 +107,13 @@ func _process(delta: float) -> void:
 		if _phase_timer <= 0.0:
 			_on_lock_in_memorize()
 		else:
-			hud.refresh_all(match_state, practice_show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating)
+			_refresh_hud_only()
 	elif match_state.phase == MatchState.Phase.SELECT_AND_PATH:
 		_phase_timer -= delta
 		if _phase_timer <= 0.0:
 			_auto_play_timeout_move()
 		else:
-			hud.refresh_all(match_state, practice_show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating)
+			_refresh_hud_only()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -124,6 +126,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 	if event.keycode == KEY_L:
 		_on_language_requested()
+		return
+
+	if event.keycode == KEY_M:
+		_on_toggle_sound()
 		return
 
 	if match_state.phase == MatchState.Phase.MEMORIZE and (event.keycode == KEY_SPACE or event.keycode == KEY_ENTER):
@@ -498,10 +504,15 @@ func _pick_greedy_move(player_idx: int) -> Dictionary:
 	return best_choice
 
 
+func _refresh_hud_only() -> void:
+	var show_faces := (match_state.phase == MatchState.Phase.MEMORIZE) or practice_show_faces
+	hud.refresh_all(match_state, show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating, sound_enabled)
+
+
 func _refresh_ui() -> void:
 	var show_faces := (match_state.phase == MatchState.Phase.MEMORIZE) or practice_show_faces
 	arena_3d.refresh_board_overlays(match_state, show_faces, show_faces)
-	hud.refresh_all(match_state, show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating)
+	hud.refresh_all(match_state, show_faces, vs_quick_bot, _phase_timer, _status_text(), _is_animating, sound_enabled)
 
 
 func _set_status(key: String, args: Array = []) -> void:
@@ -526,9 +537,18 @@ func _apply_saved_settings() -> void:
 	if cfg.load(SETTINGS_PATH) == OK:
 		loc = str(cfg.get_value("ui", "locale", loc))
 		reduced_motion = bool(cfg.get_value("ui", "reduced_motion", false))
+		sound_enabled = bool(cfg.get_value("audio", "enabled", true))
 	TranslationServer.set_locale(loc if LOCALES.has(loc) else "en")
 	arena_3d.set_reduced_motion(reduced_motion)
 	hud.set_reduced_motion(reduced_motion)
+	sound_bank.enabled = sound_enabled
+
+
+func _on_toggle_sound() -> void:
+	sound_enabled = not sound_enabled
+	sound_bank.enabled = sound_enabled
+	_save_setting("audio", "enabled", sound_enabled)
+	_refresh_ui()
 
 
 func _save_setting(section: String, key: String, val: Variant) -> void:

@@ -62,3 +62,5 @@ Paper,Paper,보,パー
 Scissors,Scissors,가위,チョキ
 Motion: full,Motion: full,모션: 전체,演出: 標準
 Motion: reduced,Motion: reduced,모션: 축소,演出: 控えめ
+Sound: on (M),Sound: on (M),소리: 켜짐 (M),音: オン (M)
+Sound: off (M),Sound: off (M),소리: 꺼짐 (M),音: オフ (M)

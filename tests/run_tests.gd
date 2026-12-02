@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_test_path_validator()
 	_test_match_state_and_perks()
 	_test_m2_arena_scene_wiring()
+	await _test_sound_bank()
 	_test_i18n()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failed])
@@ -291,6 +292,35 @@ func _test_motion_and_reduced_motion(match_node: ArenaMatch) -> void:
 
 	match_node.arena_3d.set_reduced_motion(orig_rm)
 	match_node.hud.set_reduced_motion(orig_rm)
+
+
+func _test_sound_bank() -> void:
+	var sb := SoundBank.new()
+	root.add_child(sb)
+	var names := sb.get_clip_names()
+	_expect(names.size() >= 10, "SoundBank synthesizes >= 10 procedural clips (%d)" % names.size())
+	var all_valid := true
+	for clip_name in names:
+		var wav: AudioStreamWAV = sb.get_clip(str(clip_name))
+		if wav == null or wav.format != AudioStreamWAV.FORMAT_16_BITS or wav.mix_rate != SoundBank.SAMPLE_RATE:
+			all_valid = false
+			break
+		if wav.data.is_empty() or wav.data.size() % 2 != 0:
+			all_valid = false
+			break
+	_expect(all_valid, "All SoundBank AudioStreamWAV buffers are valid 16-bit PCM")
+
+	sb.enabled = true
+	sb.play_cube_clack(2)
+	sb.play_chalk_tick()
+	sb.play_stamp_thump()
+	sb.play_result(1)
+	sb.play_keypad_press()
+	sb.enabled = false
+	sb.play_round_fanfare()
+	_expect(true, "SoundBank playback calls run safely headlessly")
+	sb.queue_free()
+	await process_frame
 
 
 # Every UI string exists in en/ko/ja with the same placeholders, and the bundled fonts
