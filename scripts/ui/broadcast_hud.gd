@@ -526,7 +526,7 @@ func _build_outcome_stamp(root: Control) -> void:
 	_outcome_stamp.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_outcome_stamp.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_outcome_stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_outcome_stamp.offset_bottom = -64
+	_outcome_stamp.offset_bottom = -18
 	_outcome_stamp.visible = false
 	_outcome_stamp.add_theme_stylebox_override("panel", UWPalette.make_box(UWPalette.PAPER_WHITE, UWPalette.INK_PRIMARY, 2, 0, 22, 12))
 	root.add_child(_outcome_stamp)

@@ -12,7 +12,7 @@ func _initialize() -> void:
 	_test_path_validator()
 	_test_challenge_bank()
 	_test_match_state_and_perks()
-	_test_m2_arena_scene_wiring()
+	await _test_m2_arena_scene_wiring()
 	await _test_sound_bank()
 	_test_memorize_lab_3d()
 	_test_challenge_keypad()
@@ -315,7 +315,8 @@ func _test_m2_arena_scene_wiring() -> void:
 	_expect(not match_node.hud._challenge_keypad.visible and match_node.hud._question_card.visible and match_node.match_state.perks[0].size() == 1, "Resolving ChallengeKeypad closes keypad and grants perk")
 
 	_test_motion_and_reduced_motion(match_node)
-	match_node.free()
+	match_node.queue_free()
+	await process_frame
 
 
 func _test_motion_and_reduced_motion(match_node: ArenaMatch) -> void:
